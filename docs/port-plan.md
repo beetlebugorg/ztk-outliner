@@ -36,11 +36,11 @@ Outliner is a port of Logseq to ztcl and ztk. The reference is the tag 0.10.9 of
 | Simple queries | `db/query_dsl.cljs` | `src/lib/query.tcl` | Done |
 | Advanced queries | DataScript Datalog, `db/query_react.cljs`, `db/rules.cljc` | `src/lib/datalog.tcl` | Done, with the limits in [Advanced queries](#advanced-queries) |
 | The right sidebar | `components/right_sidebar.cljs` | `src/ui/app.tcl` | Done |
-| The graph view | `components/page.cljs` (`global-graph`), `extensions/graph` (pixi) | `src/ui/graphview.tcl` | Phase e |
+| The graph view | `components/page.cljs` (`global-graph`), `extensions/graph` (pixi) | `src/ui/graphview.tcl` | Done |
 | Themes | `components/theme.cljs`, the CSS variables | `src/ui/theme.tcl` | Done |
-| Export | `handler/export/` (`text.cljs`, `html.cljs`, `opml.cljs`) | `src/lib/export.tcl` | Phase e |
-| Plugins | `handler/plugin.cljs`, `libs/` (the JavaScript SDK) | `src/lib/plugin.tcl` | Phase f |
-| The DB graph | `deps/db`, `deps/outliner` on master | `src/lib/db.tcl` | Phase g |
+| Export | `handler/export/` (`text.cljs`, `html.cljs`, `opml.cljs`) | `src/lib/export.tcl` | Done |
+| Plugins | `handler/plugin.cljs`, `libs/` (the JavaScript SDK) | `src/lib/plugin.tcl`, `src/ui/dialogs.tcl` | Done, in a sandbox inside the app. A virtual machine for each plugin waits for ztk |
+| The DB graph | `deps/db`, `deps/outliner` on master | none yet | Not started. The ztk program has no SQLite package |
 
 ## The order of the work
 
@@ -102,8 +102,8 @@ Limits:
 
 ### Plugins
 
-A Tcl plugin runs in a safe interpreter. It has only the commands that its grants give. A WebAssembly plugin runs through `ztcl::wasm` with host functions for the same API. Each call of a plugin goes in an activity log with a hash chain. A WebAssembly plugin is off until the user turns it on for a page or for the graph. [The plugin API](dev/plugins.md) has the details.
+A Tcl plugin runs in a safe interpreter and asks the app with data requests. A WebAssembly plugin runs through `ztcl::wasm` with host functions for the same API. The app checks each call against the grants, the scope, and the private rules, and writes it to an activity log with a hash chain. Each plugin is off until the user turns it on for a page or for the graph. [The plugin API](dev/plugins.md) has the details.
 
 ### The DB variant
 
-The DB graph of Logseq keeps blocks in SQLite. The plan is the same `ol::graph` API on a second store, with the schema of `deps/db`. It needs the `sqlite` capability of ztcl in the ztk program.
+The DB graph of Logseq keeps blocks in SQLite. The plan is the same `ol::graph` API on a second store, with the schema of `deps/db`. The ztk program accepts the capability `sqlite` and has no `sqlite3` package, so this phase is not started.
