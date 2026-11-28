@@ -6,6 +6,19 @@
 <title>Outliner: private notes in plain files</title>
 <meta name="description" content="Outliner is a native outliner for Markdown and Org notes with links, journals, and queries. Plugins are off by default, each call is in an activity report, and private pages reach no plugin. A ztcl/ztk port of Logseq.">
 <link rel="icon" href="icon.png">
+<link rel="canonical" href="https://beetlebug.org/ztk-outliner/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Outliner: private notes in plain files">
+<meta property="og:description" content="A native outliner for Markdown and Org notes with links, journals, and queries. Plugins are off by default, and each call of a plugin is in a report. Linux, macOS, Windows, and the web.">
+<meta property="og:url" content="https://beetlebug.org/ztk-outliner/">
+<meta property="og:image" content="https://beetlebug.org/ztk-outliner/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Outliner: private notes in plain files. A window with the journals.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Outliner: private notes in plain files">
+<meta name="twitter:description" content="A native outliner for Markdown and Org notes. Plugins are off by default, and each call of a plugin is in a report.">
+<meta name="twitter:image" content="https://beetlebug.org/ztk-outliner/og.png">
 <style>
 :root {
   --bg: #ffffff; --bg2: #f5f7fa; --fg: #17202b; --muted: #5b6776; --line: #e2e7ee;
@@ -85,6 +98,8 @@ footer p { margin: 6px 0; }
       <a href="#features">Features</a>
       <a href="#speed">Speed</a>
       <a href="#download">Download</a>
+      <a href="docs/index.html">Docs</a>
+      <a href="app/">Try it</a>
       <a href="https://github.com/beetlebugorg/ztk-outliner">Source</a>
     </nav>
   </header>
@@ -96,7 +111,7 @@ footer p { margin: 6px 0; }
     <div class="buttons">
       <a class="btn primary" href="app/">Try it in your browser</a>
       <a class="btn" href="#download">Download</a>
-      <a class="btn" href="https://github.com/beetlebugorg/ztk-outliner/blob/main/docs/guide/getting-started.md">Read the guide</a>
+      <a class="btn" href="docs/guide/getting-started.html">Read the guide</a>
     </div>
     <div class="small">Linux, macOS, Windows, and the web. The demo in the browser keeps its notes in the file store of your browser.</div>
     <div class="shot">
@@ -169,7 +184,7 @@ footer p { margin: 6px 0; }
       <tr><td>A virtual machine for each plugin</td><td>In progress</td><td>Each plugin in its own guest with its own kernel, and a child process on a computer with no hypervisor. The app keeps the graph. The guest gets only the blocks of its grant.</td></tr>
       <tr><td>Tasks for a language model in a virtual machine</td><td>In progress</td><td>You write a task and a scope. The app copies only those blocks into a new guest, shows you the list first, and takes back only the result.</td></tr>
     </table>
-    <p class="note">This page lists a feature as "in this version" only when the released code has it. <a href="https://github.com/beetlebugorg/ztk-outliner/blob/main/docs/guide/security.md">Security</a> has the details and the limits.</p>
+    <p class="note">This page lists a feature as "in this version" only when the released code has it. <a href="docs/guide/security.html">Security</a> has the details and the limits.</p>
   </div>
 </section>
 
@@ -218,7 +233,7 @@ footer p { margin: 6px 0; }
       <div class="num"><b>17 ms</b><span>to show a page</span></div>
       <div class="num"><b>0.13 ms</b><span>for a plugin call with its check and its log entry</span></div>
     </div>
-    <p class="note">The index of a new graph needs 2 s for 10,730 files and runs in the background. A query on the whole graph needs 3.3 s the first time. <a href="https://github.com/beetlebugorg/ztk-outliner/blob/main/docs/perf.md">Each number and the method</a>.</p>
+    <p class="note">The index of a new graph needs 2 s for 10,730 files and runs in the background. A query on the whole graph needs 3.3 s the first time. <a href="docs/perf.html">Each number and the method</a>.</p>
   </div>
 </section>
 

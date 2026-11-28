@@ -1,6 +1,7 @@
 name: Pages
 # Builds the site page and the web version, and puts them on GitHub Pages:
-# the site at the root, and the app in app/.
+# the site page at the root, the docs in docs/, and the app in app/. Each
+# link is relative, so the site works under the path /ztk-outliner/.
 on:
   push:
     branches: [main]
@@ -11,7 +12,7 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -40,6 +41,7 @@ jobs:
           mkdir -p _site
           cp -r docs/site/. _site/
           cp -r dist/web _site/app
+          python3 -I tools/build-docs.py _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

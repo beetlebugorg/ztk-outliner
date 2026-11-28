@@ -2,7 +2,7 @@
 
 Outliner runs in a browser with the web build of ztk: `ztk.wasm` renders the same app into a canvas with WebGPU, WebGL 2, or a 2D canvas.
 
-**Try it:** https://beetlebugorg.github.io/ztk-outliner/app/
+**Try it:** https://beetlebug.org/ztk-outliner/app/
 
 ![Outliner in a browser with the demo graph](../screens/web.png)
 
