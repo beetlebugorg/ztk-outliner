@@ -1,0 +1,81 @@
+# Plugins: the scope, the grants, the activity log, and its hash chain.
+set g [tmpgraph graph4]
+ol::date::now_set 20261127
+ol::graph::open $g
+ol::graph::scanall
+set root [file dirname $::here]
+set ol::plugin::P [dict create]
+set ol::plugin::scope [dict create]
+set ol::plugin::log {}
+set ol::plugin::hashed 0
+set ol::plugin::logfile $g/activity.log
+ol::plugin::load_all [list $root/examples/plugins $root/tests/plugins]
+check "plugins" [ol::plugin::ids] {nosy task-counter word-count}
+check "off at the start" [ol::plugin::mode word-count] off
+check "not loaded" [info exists ol::plugin::RT(word-count,loaded)] 0
+proc last {{n 1}} {
+    set out {}
+    foreach e [lrange [ol::plugin::entries] 0 [expr {$n - 1}]] {
+        lappend out [list [dict get $e action] [dict get $e target] [dict get $e result]]
+    }
+    return $out
+}
+# A Tcl plugin, on for one page.
+set ol::plugin::testpage tcl
+ol::plugin::set_page word-count tcl 1
+check "loaded" [info exists ol::plugin::RT(word-count,loaded)] 1
+ol::plugin::run_label word-count "Count the words of this page"
+check "notify" [lindex [last] 0] {notify {Tcl has 8 words in 4 blocks.} ok}
+set ol::plugin::testpage outliner
+ol::plugin::run_label word-count "Count the words of this page"
+check "command outside the scope" [lindex [last] 0] {{command: run} Outliner {blocked: the plugin is not on for this page}}
+# A plugin that tries calls outside its grants.
+set ol::plugin::testpage tcl
+ol::plugin::set_page nosy tcl 1
+set before [ol::graph::content [lindex [ol::graph::blocks tcl] 0]]
+ol::plugin::run_label nosy Snoop
+set res {}
+foreach e [lreverse [ol::plugin::entries "" nosy 9]] {lappend res [dict get $e result]}
+check "blocked calls" [lrange $res 1 end] [list \
+    {blocked: the plugin is not on for this page} \
+    {blocked: the plugin has no grant for the host "example.org"} \
+    {blocked: the plugin has no grant "files"} \
+    ok ok \
+    {blocked: the plugin has no grant "write"} \
+    {blocked: the plugin has no grant "notify"} \
+    ok]
+check "log of the plugin" [lindex [last] 0] {log {results: 1 1 1 1 1 1 1} ok}
+check "no change" [ol::graph::content [lindex [ol::graph::blocks tcl] 0]] $before
+ol::plugin::run_label nosy Spin
+check "compute limit" [string match "error: *limit*" [lindex [lindex [last] 0] 2]] 1
+# A WebAssembly plugin.
+set ol::plugin::testpage "nov 27th, 2026"
+ol::plugin::set_page task-counter "nov 27th, 2026" 1
+ol::plugin::run_label task-counter "Count the tasks of this page"
+check "wasm notify" [lindex [last] 0] {notify {3 open tasks and 0 done tasks on this page.} ok}
+check "wasm read is in the log" [lindex [last 2] 1] {{read: page text} {Nov 27th, 2026} ok}
+set ol::plugin::testpage tcl
+ol::plugin::run_label task-counter "Count the tasks of this page"
+check "wasm outside the scope" [lindex [lindex [last] 0] 2] {blocked: the plugin is not on for this page}
+# The whole graph, and the revoke.
+ol::plugin::set_scope word-count graph
+set ol::plugin::testpage outliner
+ol::plugin::run_label word-count "Count the words of this page"
+check "graph scope" [lindex [lindex [last] 0] 2] ok
+ol::plugin::set_scope word-count off
+check "revoke unloads" [info exists ol::plugin::RT(word-count,loaded)] 0
+set s [ol::plugin::summary word-count]
+check "summary read" [lsort [dict keys [dict get $s read]]] {Outliner Tcl}
+check "summary blocked" [dict get [ol::plugin::summary nosy] blocked] 5
+check "filter" [llength [ol::plugin::entries "example.org"]] 1
+# The hash chain.
+ok "flush" [expr {[ol::plugin::flushlog] > 20}]
+check "verify" [lindex [ol::plugin::verify] 0] ok
+set text [ol::graph::readfile $g/activity.log]
+ol::graph::writefile $g/activity.log [string map {example.org example.com} $text]
+check "a changed line shows" [lindex [ol::plugin::verify] 0] bad
+set lines [split [string trimright $text \n] \n]
+ol::graph::writefile $g/activity.log "[join [lreplace $lines 5 5] \n]\n"
+check "a removed line shows" [ol::plugin::verify] {bad 6}
+ol::graph::writefile $g/activity.log $text
+check "verify again" [lindex [ol::plugin::verify] 0] ok

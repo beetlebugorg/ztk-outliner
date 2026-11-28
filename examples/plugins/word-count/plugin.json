@@ -1,0 +1,9 @@
+{
+  "id": "word-count",
+  "name": "Word count",
+  "version": "1.0.0",
+  "kind": "tcl",
+  "main": "main.tcl",
+  "description": "Counts the words and the blocks of the page.",
+  "grants": ["read", "commands", "notify"]
+}

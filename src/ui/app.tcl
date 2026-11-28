@@ -67,6 +67,13 @@ proc ol::app::build {} {
         Tool .main.bar.$name $text $cmd $tip
         pack .main.bar.$name -side right -padx 1
     }
+    label .main.bar.plug -textvariable ::ol::app::plugtext
+    ztk::class .main.bar.plug add tool
+    ztk::class .main.bar.plug add plug
+    bind .main.bar.plug <Button-1> {ol::panel::open plugins}
+    catch {ztk::tooltip .main.bar.plug "The plugins of this page, and what they did"}
+    pack .main.bar.plug -side right -padx 6
+    set ::ol::app::plugtext "Plugins"
     pack .main.bar -side top -fill x -padx 6
     frame .main.line -height 1
     ztk::class .main.line add line
@@ -183,10 +190,9 @@ proc ol::app::Show {spec} {
     variable main
     variable recent
     variable mode
-    if {$mode eq "graph"} {
-        catch {ol::graphview::close}
-        set mode page
-    }
+    if {$mode eq "graph"} {catch {ol::graphview::close}}
+    if {$mode eq "panel"} {catch {ol::panel::close}}
+    set mode page
     ol::view::show $main $spec
     if {[lindex $spec 0] eq "page"} {
         set key [lindex $spec 1]
@@ -195,10 +201,23 @@ proc ol::app::Show {spec} {
         set recent [linsert $recent 0 $key]
         side_fill
         wm title . "[ol::graph::pagename $key] - Outliner"
+        catch {ol::plugin::emit open $key}
     } else {
         wm title . "Outliner"
     }
+    plugin_label
     focus $main
+}
+
+# Sets the text of the plugin button: the count of plugins on for the page.
+proc ol::app::plugin_label {} {
+    variable plugtext
+    set key [current_page]
+    set n 0
+    foreach id [ol::plugin::ids] {
+        if {[ol::plugin::mode $id] eq "graph" || ($key ne "" && [ol::plugin::in_scope $id $key])} {incr n}
+    }
+    set plugtext [expr {$n ? "Plugins  $n on" : "Plugins"}]
 }
 
 # A link in a view calls this. shift opens the target in the right sidebar.
@@ -280,7 +299,17 @@ proc ol::app::sidebar_close {i} {
 
 proc ol::app::changed {files} {
     variable savetimer
+    variable inplugin
     foreach t [ol::view::all] {ol::view::refresh $t}
+    # A plugin hears of the change of a page. A change by a plugin event
+    # gives no second event.
+    if {![info exists inplugin] || !$inplugin} {
+        set inplugin 1
+        foreach f $files {
+            if {[info exists ::ol::graph::FP($f)]} {catch {ol::plugin::emit change $::ol::graph::FP($f)}}
+        }
+        set inplugin 0
+    }
     after cancel $savetimer
     set savetimer [after 700 ol::app::save]
 }
@@ -292,12 +321,14 @@ proc ol::app::save {} {
         return
     }
     if {$n} {set status "Saved"}
+    catch {ol::plugin::flushlog}
 }
 
 proc ol::app::quit {} {
     foreach t [ol::view::all] {catch {ol::edit::stop $t}}
     catch {ol::graph::flush}
     catch {ol::graph::writecache}
+    catch {ol::plugin::flushlog}
     exit 0
 }
 
@@ -522,6 +553,8 @@ proc ol::app::builtin_commands {} {
         "Export the graph: HTML pages" {ol::app::export_graph html}
         "Export the graph: Markdown pages" {ol::app::export_graph md}
         "Export the graph: JSON" {ol::app::export_graph json}
+        "Plugins" {ol::panel::open plugins}
+        "Plugin activity report" {ol::panel::show_activity ""}
         "Undo" {ol::edit::undo $::ol::app::main}
         "Redo" {ol::edit::redo $::ol::app::main}
         "Quit" {ol::app::quit}

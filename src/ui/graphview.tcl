@@ -24,6 +24,7 @@ namespace eval ol::graphview {
 proc ol::graphview::open {{key ""}} {
     variable c
     variable focus $key
+    if {$::ol::app::mode eq "panel"} {catch {ol::panel::close}}
     set ::ol::app::mode graph
     foreach t [ol::view::all] {ol::edit::stop $t}
     if {![winfo exists $c]} {

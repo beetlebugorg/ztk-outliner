@@ -58,6 +58,7 @@ Label.side:hover { background: $hover; }
 Label.sidehead { background: $side; color: $dim; padding: 8px 10px 2px 10px; font-size: 11px; }
 Label.tool { background: $bg; color: $fg; padding: 4px 9px; border-radius: 6px; font-size: 15px; }
 Label.tool:hover { background: $hover; }
+Label.plug { font-size: 12px; color: $dim; padding: 5px 9px; }
 Label.status { background: $bg; color: $dim; font-size: 11px; padding: 2px 8px; }
 Label.pophead { background: $field; color: $dim; font-size: 11px; padding: 4px 8px; }
 Entry { background: $field; color: $fg; border: 1px solid $border; border-radius: 6px; padding: 4px 8px; }
