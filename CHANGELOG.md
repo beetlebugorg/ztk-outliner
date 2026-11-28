@@ -4,6 +4,10 @@
 
 The first version. Outliner is a port of Logseq (the file graph, tag 0.10.9) to ztcl and ztk.
 
+### The start
+
+- A path that is not a graph folder: a folder inside a graph and a folder with one graph below it open that graph. For each other folder, a screen lists the graphs below it and the graphs of Logseq on this machine, and can start a new graph in the folder.
+
 ### The file graph
 
 - Reads and writes the Markdown and Org files of a Logseq graph. A file with no edit keeps each byte.

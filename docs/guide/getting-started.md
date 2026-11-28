@@ -8,7 +8,15 @@ A graph is a folder. Outliner reads the Markdown (`.md`) and Org (`.org`) files 
 outliner ~/Documents/my-graph
 ```
 
-With no folder, Outliner opens the graph of the last run, or asks for a folder. An empty folder is a new graph: Outliner makes `journals/` and `pages/` when you write the first block.
+With no folder, Outliner opens the graph of the last run, or asks for a folder.
+
+A graph folder has `pages/` or `journals/` in it. You do not need to give that exact folder:
+
+- A folder or a file inside a graph, such as `my-graph/pages`, opens its graph.
+- A folder with one graph below it (up to three levels) opens that graph.
+- For each other folder, Outliner shows a list to pick from: the graphs below the folder, and the graphs that Logseq knows on this machine (from `~/.logseq/graphs`). The same screen has a button for another folder and a button that starts a new graph in the folder that you gave.
+
+The terminal gets the same text and the list. When you do not know where your Logseq graph is, run `outliner ~` and pick it from the list.
 
 | Folder | What it has |
 |---|---|
