@@ -1,0 +1,564 @@
+# Outliner: the window: the left sidebar, the toolbar, the main view, the
+# right sidebar, the search, and the navigation history.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+namespace eval ol::app {
+    variable history {}
+    variable hpos -1
+    variable recent {}
+    variable stack {}        ;# the items of the right sidebar
+    variable rightshown 0
+    variable leftshown 1
+    variable savetimer ""
+    variable mode page       ;# page or graph
+    variable status ""
+    variable main .main.body.t
+    variable right .right.t
+    variable commands {}     ;# the commands of the palette: {label script}
+    variable searchmode search
+}
+
+proc ol::app::build {} {
+    variable main
+    variable right
+    wm title . "Outliner"
+    wm geometry . 1180x760
+    ol::edit::bindings
+    ol::popup::builtin
+
+    frame .side -width 210
+    ztk::class .side add side
+    pack propagate .side 0
+    frame .sep1 -width 1
+    ztk::class .sep1 add line
+    frame .main
+    frame .sep2 -width 1
+    ztk::class .sep2 add line
+    frame .right -width 380
+    pack propagate .right 0
+    pack .side -side left -fill y
+    pack .sep1 -side left -fill y
+    pack .main -side left -fill both -expand 1
+
+    # The toolbar.
+    frame .main.bar
+    ztk::class .main.bar add bar
+    foreach {name text cmd tip} {
+        menu "≡" {ol::app::toggle_left} "Show or hide the left sidebar"
+        back "‹" {ol::app::back} "Back"
+        fwd "›" {ol::app::forward} "Forward"
+        home "⌂" {ol::app::open {journals}} "Journals"
+    } {
+        Tool .main.bar.$name $text $cmd $tip
+        pack .main.bar.$name -side left -padx 1
+    }
+    .main.bar.menu configure -text "☰"
+    .main.bar.menu configure -text "="
+    .main.bar.home configure -text "◆"
+    entry .main.bar.search -width 34
+    catch {.main.bar.search configure -placeholder "Search pages and blocks  (Ctrl+K)"}
+    pack .main.bar.search -side left -padx 12 -pady 6
+    bind .main.bar.search <FocusIn> {ol::app::search_open}
+    foreach {name text cmd tip} {
+        side "▢" {ol::app::toggle_right} "Show or hide the right sidebar"
+        theme "☼" {ol::app::toggle_theme} "Light or dark theme"
+        more "…" {ol::app::palette_open} "All commands  (Ctrl+Shift+P)"
+    } {
+        Tool .main.bar.$name $text $cmd $tip
+        pack .main.bar.$name -side right -padx 1
+    }
+    pack .main.bar -side top -fill x -padx 6
+    frame .main.line -height 1
+    ztk::class .main.line add line
+    pack .main.line -side top -fill x
+
+    label .main.status -anchor w -textvariable ::ol::app::status
+    ztk::class .main.status add status
+    pack .main.status -side bottom -fill x
+
+    frame .main.body
+    pack .main.body -side top -fill both -expand 1
+    scrollbar .main.body.sb -command [list $main yview]
+    ol::view::create $main -yscrollcommand {.main.body.sb set} -padx 40
+    set ::ol::view::V($main,onnav) ol::app::nav
+    pack .main.body.sb -side right -fill y
+    pack $main -side left -fill both -expand 1
+
+    # The right sidebar.
+    label .right.head -text "Sidebar" -anchor w
+    ztk::class .right.head add sidehead
+    scrollbar .right.sb -command [list $right yview]
+    ol::view::create $right -yscrollcommand {.right.sb set} -padx 10
+    set ::ol::view::V($right,onnav) ol::app::nav
+    pack .right.sb -side right -fill y
+    pack $right -side left -fill both -expand 1
+
+    ol::graph::listen ol::app::changed
+    bind . <Control-k> {ol::app::search_open; break}
+    bind . <Control-P> {ol::app::palette_open; break}
+    bind . <Control-T> {ol::app::toggle_theme; break}
+    bind . <Alt-j> {ol::app::open {journals}; break}
+    bind . <Control-bracketleft> {ol::app::back; break}
+    bind . <Control-bracketright> {ol::app::forward; break}
+    wm protocol . WM_DELETE_WINDOW ol::app::quit
+    side_fill
+}
+
+proc ol::app::Tool {w text cmd tip} {
+    label $w -text $text
+    ztk::class $w add tool
+    bind $w <Button-1> $cmd
+    catch {ztk::tooltip $w $tip}
+}
+
+# ---- The left sidebar ----------------------------------------------------
+
+proc ol::app::side_fill {} {
+    variable recent
+    foreach w [winfo children .side] {destroy $w}
+    set n 0
+    label .side.graph -text [file tail $::ol::graph::root] -anchor w
+    ztk::class .side.graph add sidehead
+    pack .side.graph -fill x -pady {6 0}
+    foreach {text cmd} {
+        "Journals" {ol::app::open {journals}}
+        "All pages" {ol::app::open {allpages}}
+        "Graph view" {ol::app::graph_open}
+    } {
+        SideItem .side.i[incr n] $text $cmd
+    }
+    set favs [ol::graph::config favorites]
+    if {[llength $favs]} {
+        label .side.fh -text "FAVORITES" -anchor w
+        ztk::class .side.fh add sidehead
+        pack .side.fh -fill x
+        foreach f $favs {
+            SideItem .side.i[incr n] $f [list ol::app::open [list page [ol::graph::lc $f]]]
+        }
+    }
+    if {[llength $recent]} {
+        label .side.rh -text "RECENT" -anchor w
+        ztk::class .side.rh add sidehead
+        pack .side.rh -fill x
+        foreach key [lrange $recent 0 11] {
+            SideItem .side.i[incr n] [ol::graph::pagename $key] [list ol::app::open [list page $key]]
+        }
+    }
+}
+
+proc ol::app::SideItem {w text cmd} {
+    label $w -text $text -anchor w
+    ztk::class $w add side
+    bind $w <Button-1> $cmd
+    pack $w -fill x -padx 6 -pady 1
+}
+
+proc ol::app::toggle_left {} {
+    variable leftshown
+    if {$leftshown} {
+        pack forget .side .sep1
+    } else {
+        pack .side -side left -fill y -before .main
+        pack .sep1 -side left -fill y -before .main
+    }
+    set leftshown [expr {!$leftshown}]
+}
+
+# ---- Navigation ----------------------------------------------------------
+
+# Shows a spec in the main view and adds it to the history.
+proc ol::app::open {spec} {
+    variable history
+    variable hpos
+    variable main
+    if {[lindex $history $hpos] ne $spec} {
+        set history [lrange $history 0 $hpos]
+        lappend history $spec
+        set hpos [expr {[llength $history] - 1}]
+    }
+    Show $spec
+}
+
+proc ol::app::Show {spec} {
+    variable main
+    variable recent
+    variable mode
+    if {$mode eq "graph"} {
+        catch {ol::graphview::close}
+        set mode page
+    }
+    ol::view::show $main $spec
+    if {[lindex $spec 0] eq "page"} {
+        set key [lindex $spec 1]
+        set i [lsearch -exact $recent $key]
+        if {$i >= 0} {set recent [lreplace $recent $i $i]}
+        set recent [linsert $recent 0 $key]
+        side_fill
+        wm title . "[ol::graph::pagename $key] - Outliner"
+    } else {
+        wm title . "Outliner"
+    }
+    focus $main
+}
+
+# A link in a view calls this. shift opens the target in the right sidebar.
+proc ol::app::nav {spec shift} {
+    if {$shift} {sidebar_add $spec} else {open $spec}
+}
+
+proc ol::app::back {} {
+    variable history
+    variable hpos
+    if {$hpos > 0} {
+        incr hpos -1
+        Show [lindex $history $hpos]
+    }
+}
+
+proc ol::app::forward {} {
+    variable history
+    variable hpos
+    if {$hpos < [llength $history] - 1} {
+        incr hpos
+        Show [lindex $history $hpos]
+    }
+}
+
+# Shows the parent of the zoomed block, or its page.
+proc ol::app::zoom_out {t} {
+    set spec [ol::view::spec $t]
+    if {[lindex $spec 0] ne "block"} return
+    set id [lindex $spec 1]
+    ol::edit::stop $t
+    if {![ol::graph::alive $id]} return
+    set p [ol::graph::parent $id]
+    if {$p ne ""} {nav [list block $p] 0} else {nav [list page [ol::graph::page_of $id]] 0}
+}
+
+proc ol::app::current_page {} {
+    variable main
+    set spec [ol::view::spec $main]
+    switch -- [lindex $spec 0] {
+        page {return [lindex $spec 1]}
+        block {
+            if {[ol::graph::alive [lindex $spec 1]]} {return [ol::graph::page_of [lindex $spec 1]]}
+        }
+    }
+    return ""
+}
+
+# ---- The right sidebar ---------------------------------------------------
+
+proc ol::app::toggle_right {} {
+    variable rightshown
+    if {$rightshown} {
+        pack forget .sep2 .right
+    } else {
+        pack .sep2 -side left -fill y
+        pack .right -side left -fill y
+    }
+    set rightshown [expr {!$rightshown}]
+}
+
+proc ol::app::sidebar_add {spec} {
+    variable stack
+    variable right
+    variable rightshown
+    if {$spec ni $stack} {set stack [linsert $stack 0 $spec]}
+    if {!$rightshown} toggle_right
+    ol::view::show $right [list stack $stack]
+}
+
+proc ol::app::sidebar_close {i} {
+    variable stack
+    variable right
+    set stack [lreplace $stack $i $i]
+    ol::view::show $right [list stack $stack]
+}
+
+# ---- Changes and saving --------------------------------------------------
+
+proc ol::app::changed {files} {
+    variable savetimer
+    foreach t [ol::view::all] {ol::view::refresh $t}
+    after cancel $savetimer
+    set savetimer [after 700 ol::app::save]
+}
+
+proc ol::app::save {} {
+    variable status
+    if {[catch {ol::graph::flush} n]} {
+        set status "Save failed: $n"
+        return
+    }
+    if {$n} {set status "Saved"}
+}
+
+proc ol::app::quit {} {
+    foreach t [ol::view::all] {catch {ol::edit::stop $t}}
+    catch {ol::graph::flush}
+    catch {ol::graph::writecache}
+    exit 0
+}
+
+# Scans the files of the graph in steps, so that the window stays live.
+proc ol::app::scan {} {
+    variable status
+    set before [ol::graph::scanleft]
+    set left [ol::graph::scanstep 150]
+    if {[ol::graph::scanleft] > 0} {
+        set status "Indexing: [ol::graph::scanleft] files left"
+    }
+    if {$left > 0} {
+        after 1 ol::app::scan
+        if {$before > 0 && [ol::graph::scanleft] == 0} {ScanDone}
+        return
+    }
+    if {$before > 0} {ScanDone}
+}
+
+proc ol::app::ScanDone {} {
+    variable status
+    set status "[llength [ol::graph::pages]] pages"
+    ol::graph::writecache
+    foreach t [ol::view::all] {ol::view::refresh $t}
+}
+
+proc ol::app::toggle_theme {} {
+    ol::theme::toggle
+    catch {ol::graphview::redraw}
+}
+
+proc ol::app::open_url {url} {
+    variable status
+    if {[llength [info commands ::ztcl::open]]} {
+        if {![catch {::ztcl::open $url}]} return
+    }
+    clipboard clear
+    clipboard append $url
+    set status "Copied the link: $url"
+}
+
+proc ol::app::graph_open {} {
+    if {[llength [info commands ::ol::graphview::open]]} {ol::graphview::open}
+}
+
+# ---- Search --------------------------------------------------------------
+
+proc ol::app::Overlay {} {
+    if {[winfo exists .ov]} return
+    frame .ov
+    ztk::class .ov add pop
+    label .ov.h -anchor w
+    ztk::class .ov.h add pophead
+    entry .ov.e -width 60
+    listbox .ov.l -height 14 -width 70 -exportselection 0 -activestyle none \
+        -highlightthickness 0 -borderwidth 0 -takefocus 0
+    pack .ov.h -fill x
+    pack .ov.e -fill x -padx 8 -pady 4
+    pack .ov.l -fill both -expand 1 -padx 8 -pady {0 8}
+    bind .ov.e <KeyRelease> {ol::app::OvKey %K}
+    bind .ov.e <Down> {ol::app::OvMove 1; break}
+    bind .ov.e <Up> {ol::app::OvMove -1; break}
+    bind .ov.e <Return> {ol::app::OvChoose 0; break}
+    bind .ov.e <Shift-Return> {ol::app::OvChoose 1; break}
+    bind .ov.e <Escape> {ol::app::overlay_close; break}
+    bind .ov.l <ButtonRelease-1> {ol::app::OvClick %y}
+}
+
+proc ol::app::search_open {} {
+    variable searchmode
+    set searchmode search
+    Overlay
+    .ov.h configure -text "Search"
+    OvShow
+}
+
+proc ol::app::palette_open {} {
+    variable searchmode
+    set searchmode palette
+    Overlay
+    .ov.h configure -text "Commands"
+    OvShow
+}
+
+proc ol::app::OvShow {} {
+    .ov.e delete 0 end
+    place .ov -relx 0.5 -y 70 -anchor n
+    raise .ov
+    focus .ov.e
+    OvFill
+}
+
+proc ol::app::overlay_close {} {
+    variable main
+    if {[winfo exists .ov]} {place forget .ov}
+    focus $main
+}
+
+proc ol::app::OvKey {key} {
+    if {$key in {Down Up Return Escape Shift_L Shift_R Control_L Control_R}} return
+    OvFill
+}
+
+proc ol::app::OvFill {} {
+    variable searchmode
+    variable ovitems
+    variable commands
+    set q [.ov.e get]
+    set ovitems {}
+    .ov.l delete 0 end
+    if {$searchmode eq "palette"} {
+        set ql [string tolower $q]
+        foreach {label script} $commands {
+            if {$ql eq "" || [string first $ql [string tolower $label]] >= 0} {
+                lappend ovitems [list cmd $script]
+                .ov.l insert end $label
+            }
+        }
+    } else {
+        set exact 0
+        foreach r [ol::graph::search $q 40] {
+            lassign $r kind v
+            if {$kind eq "page"} {
+                if {$v eq [ol::graph::lc $q]} {set exact 1}
+                lappend ovitems [list page $v]
+                .ov.l insert end "[ol::graph::pagename $v]"
+            } else {
+                set title [ol::block::plain [lindex [split [ol::graph::content $v] \n] 0] [ol::graph::format_of $v]]
+                if {[string length $title] > 80} {set title "[string range $title 0 77]..."}
+                lappend ovitems [list block $v]
+                .ov.l insert end "• $title   — [ol::graph::pagename [ol::graph::page_of $v]]"
+            }
+        }
+        if {[string trim $q] ne "" && !$exact} {
+            lappend ovitems [list page [ol::graph::lc $q] [string trim $q]]
+            .ov.l insert end "New page: [string trim $q]"
+        }
+    }
+    if {[llength $ovitems]} {.ov.l selection set 0}
+}
+
+proc ol::app::OvMove {dir} {
+    set n [.ov.l size]
+    if {!$n} return
+    set i [lindex [.ov.l curselection] 0]
+    if {$i eq ""} {set i -1}
+    set i [expr {($i + $dir + $n) % $n}]
+    .ov.l selection clear 0 end
+    .ov.l selection set $i
+    .ov.l see $i
+}
+
+proc ol::app::OvClick {y} {
+    .ov.l selection clear 0 end
+    .ov.l selection set [.ov.l nearest $y]
+    OvChoose 0
+}
+
+proc ol::app::OvChoose {shift} {
+    variable ovitems
+    set i [lindex [.ov.l curselection] 0]
+    if {$i eq ""} {overlay_close; return}
+    set item [lindex $ovitems $i]
+    overlay_close
+    switch -- [lindex $item 0] {
+        cmd {uplevel #0 [lindex $item 1]}
+        page {
+            if {[llength $item] > 2} {
+                # A new page keeps the letter case that the user typed.
+                ol::graph::pagefile [lindex $item 2]
+            }
+            nav [list page [lindex $item 1]] $shift
+        }
+        block {nav [list block [lindex $item 1]] $shift}
+    }
+}
+
+# Adds a command to the palette.
+proc ol::app::add_command {label script} {
+    variable commands
+    set out {}
+    foreach {l s} $commands {
+        if {$l ne $label} {lappend out $l $s}
+    }
+    lappend out $label $script
+    set commands $out
+}
+
+proc ol::app::remove_command {label} {
+    variable commands
+    set out {}
+    foreach {l s} $commands {
+        if {$l ne $label} {lappend out $l $s}
+    }
+    set commands $out
+}
+
+proc ol::app::builtin_commands {} {
+    foreach {label script} {
+        "Go to journals" {ol::app::open {journals}}
+        "Go to all pages" {ol::app::open {allpages}}
+        "Open the graph view" {ol::app::graph_open}
+        "Toggle the theme: light or dark" {ol::app::toggle_theme}
+        "Toggle the right sidebar" {ol::app::toggle_right}
+        "Toggle the left sidebar" {ol::app::toggle_left}
+        "Open this page in the right sidebar" {ol::app::sidebar_add [ol::view::spec $::ol::app::main]}
+        "Go back" {ol::app::back}
+        "Go forward" {ol::app::forward}
+        "Read the files again" {ol::graph::refresh}
+        "Search" {ol::app::search_open}
+    } {
+        add_command $label $script
+    }
+}
+
+# ---- The context menu of a block -----------------------------------------
+
+proc ol::app::context_menu {t x y X Y} {
+    upvar #0 ::ol::view::RK RK ::ol::view::RID RID
+    set r [ol::view::RowAt $t [$t index @$x,$y]]
+    if {$r eq "" || $RK($t,$r) ne "block"} return
+    set id $RID($t,$r)
+    if {![winfo exists .ctx]} {menu .ctx -tearoff 0}
+    .ctx delete 0 end
+    .ctx add command -label "Copy block reference" -command [list ol::app::copy_ref $t $id ref]
+    .ctx add command -label "Copy block embed" -command [list ol::app::copy_ref $t $id embed]
+    .ctx add command -label "Open in the sidebar" -command [list ol::app::sidebar_add [list block $id]]
+    .ctx add command -label "Zoom in" -command [list ol::app::open [list block $id]]
+    .ctx add separator
+    .ctx add command -label "Expand all" -command [list ol::app::collapse_all $t $id 0]
+    .ctx add command -label "Collapse all" -command [list ol::app::collapse_all $t $id 1]
+    .ctx add separator
+    .ctx add command -label "Delete" -command [list ol::app::delete_block $t $id]
+    tk_popup .ctx $X $Y
+}
+
+proc ol::app::copy_ref {t id kind} {
+    variable status
+    ol::edit::stop $t
+    set u [ol::graph::ensure_uuid $id]
+    clipboard clear
+    if {$kind eq "embed"} {
+        clipboard append "{{embed (($u))}}"
+    } else {
+        clipboard append "(($u))"
+    }
+    set status "Copied the block reference"
+}
+
+proc ol::app::collapse_all {t id on} {
+    ol::edit::stop $t
+    ol::graph::begin
+    foreach b [ol::graph::subtree $id] {
+        if {[llength [ol::graph::children $b]]} {ol::outline::collapse $b $on}
+    }
+    ol::graph::commit
+}
+
+proc ol::app::delete_block {t id} {
+    ol::edit::stop $t
+    ol::graph::begin
+    ol::outline::delete [list $id]
+    ol::graph::commit
+}

@@ -1042,3 +1042,21 @@ proc ol::graph::search {query {limit 50}} {
     }
     return $out
 }
+
+# Gives the templates of the graph as a list of {name block}.
+proc ol::graph::templates {} {
+    variable TX; variable FL; variable BK
+    set out {}
+    foreach f [array names TX] {
+        if {[string first "template::" $TX($f)] < 0 && [string first ":template:" $TX($f)] < 0} continue
+        Load $f
+        foreach id $FL($f) {
+            if {$BK($id) eq "head"} continue
+            set props [dict get [meta $id] props]
+            if {[dict exists $props template]} {
+                lappend out [list [dict get $props template] $id]
+            }
+        }
+    }
+    return [lsort -index 0 $out]
+}

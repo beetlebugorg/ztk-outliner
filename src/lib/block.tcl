@@ -159,10 +159,10 @@ proc ol::block::analyze {content format {kind block}} {
                 continue
             }
             if {[regexp {^\s*([^\s:`\[\]#]+)::(?:\s+(.*))?$} $l -> k v]} {
-                if {$i > 0 || $kind ne "block"} {
-                    dict set props [string tolower $k] [string trim $v]
-                    continue
-                }
+                # A block can have a property as its first line.
+                dict set props [string tolower $k] [string trim $v]
+                if {$i == 0} {set title ""}
+                continue
             }
         }
         if {[string first "SCHEDULED:" $l] >= 0 && [regexp {SCHEDULED:\s*<(\d\d\d\d)-(\d\d)-(\d\d)} $l -> y m d]} {
@@ -228,7 +228,7 @@ proc ol::block::setprop {content format key value} {
     set i -1
     foreach l $lines {
         incr i
-        if {$i > 0 && [regexp {^\s*([^\s:`\[\]#]+)::} $l -> k] && [string equal -nocase $k $key]} {
+        if {[regexp {^\s*([^\s:`\[\]#]+)::} $l -> k] && [string equal -nocase $k $key]} {
             if {$value ne "" && !$done} {lappend out "${key}:: $value"}
             set done 1
             continue
@@ -252,26 +252,22 @@ proc ol::block::setmarker {content format marker} {
     if {[regexp {^([A-Z-]+)( (.*))?$} $first -> word sp body] && $word in $markers} {
         set first $body
     }
-    if {$marker ne ""} {set first [string trimright "$marker $first"]}
+    if {$marker ne ""} {
+        if {$first eq ""} {set first $marker} else {set first "$marker $first"}
+    }
     return "$head$first$rest"
 }
 
 # Gives the next marker of a click on the checkbox or of Control-Enter.
 proc ol::block::cyclemarker {marker workflow} {
-    if {$workflow eq "todo"} {
-        switch -- $marker {
-            TODO {return DOING}
-            DOING {return DONE}
-            DONE {return ""}
-            default {return TODO}
-        }
-    }
     switch -- $marker {
+        TODO {return DOING}
+        DOING {return DONE}
         LATER {return NOW}
         NOW {return DONE}
         DONE {return ""}
-        default {return LATER}
     }
+    return [expr {$workflow eq "todo" ? "TODO" : "LATER"}]
 }
 
 # ---- Inline markup -------------------------------------------------------
@@ -451,4 +447,28 @@ proc ol::block::plain {line format} {
     set s ""
     foreach seg [inline $line $format] {append s [lindex $seg 0]}
     return $s
+}
+
+# Splits Markdown block content into the text that the editor shows and the
+# property lines that it hides (id and collapsed). Gives {text lines}.
+proc ol::block::split_hidden {content format} {
+    if {$format eq "org" || [string first :: $content] < 0} {return [list $content {}]}
+    set keep {}
+    set hid {}
+    set i -1
+    foreach l [split $content \n] {
+        incr i
+        if {$i > 0 && [regexp {^\s*(id|collapsed):: } $l]} {
+            lappend hid $l
+        } else {
+            lappend keep $l
+        }
+    }
+    return [list [join $keep \n] $hid]
+}
+
+# Joins the text of the editor and the hidden property lines.
+proc ol::block::join_hidden {text hidden} {
+    if {![llength $hidden]} {return $text}
+    return "$text\n[join $hidden \n]"
 }
