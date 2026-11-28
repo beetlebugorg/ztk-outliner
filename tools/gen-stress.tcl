@@ -29,7 +29,9 @@ set words {graph block page outline note query link journal task project idea dr
 set nwords [llength $words]
 set media {png jpg gif svg pdf mp3 mp4}
 set total 0
-set npages 0
+# The count of pages for the links: the blocks that the special pages
+# and the journals leave, by the mean size of a page.
+set npages [expr {max(1, ($want - 140000) / 21)}]
 set ids {}
 
 proc word {} {
@@ -93,8 +95,16 @@ proc blocktext {pre} {
         set m [lindex $media [rnd [llength $media]]]
         return "!\[[word]\](../assets/media-[rnd 40].$m)"
     }
-    if {$kind < 95} {return "{{embed \[\[[pagename]\]\]}}"}
-    if {$kind < 96} {return "{{query (and \[\[[pagename]\]\] (task TODO))}}"}
+    if {$kind < 95} {
+        # An embed or a query in one block of 20: a page of 20,000
+        # blocks has about 10 of each.
+        switch [rnd 40] {
+            0 {return "{{embed \[\[[pagename]\]\]}}"}
+            1 {return "{{query (and \[\[[pagename]\]\] (task TODO))}}"}
+        }
+        return [sentence]
+    }
+    if {$kind < 96} {return "[sentence 4] \[\[[pagename]\]\] #[word]"}
     if {$kind < 98} {return [sentence [expr {40 + [rnd 120]}]]}
     return "https://example.org/[word]/[rnd 99999]?q=[word]"
 }
@@ -175,9 +185,7 @@ for {set i 0} {$i < 1460} {incr i} {
     if {$m > 12} {set m 1; incr y}
 }
 
-# The pages, until the graph has the wanted count of blocks. The count of
-# pages for the links comes from the mean size of a page.
-set npages [expr {max(1, ($want - $total) / 21)}]
+# The pages, until the graph has the wanted count of blocks.
 set i 0
 while {$total < $want} {
     set n [expr {6 + [rnd 31]}]
