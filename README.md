@@ -54,7 +54,7 @@ dist/outliner ~/Documents/my-graph
 
 ## Documentation
 
-- The user guide: [Get started](docs/guide/getting-started.md), [The outliner](docs/guide/outliner.md), [Links](docs/guide/links.md), [Journals](docs/guide/journals.md), [Queries](docs/guide/queries.md), [Plugins](docs/guide/plugins.md), [Security](docs/guide/security.md), [Keyboard](docs/guide/keyboard.md), [Move a Logseq graph](docs/guide/from-logseq.md).
+- The user guide: [Get started](docs/guide/getting-started.md), [The outliner](docs/guide/outliner.md), [Links](docs/guide/links.md), [Journals](docs/guide/journals.md), [Queries](docs/guide/queries.md), [Plugins](docs/guide/plugins.md), [Agent tasks](docs/guide/tasks.md), [Security](docs/guide/security.md), [Keyboard](docs/guide/keyboard.md), [Move a Logseq graph](docs/guide/from-logseq.md).
 - For developers: [Architecture](docs/dev/architecture.md), [The plugin API](docs/dev/plugins.md), [Build and test](docs/dev/building.md), [The port plan](docs/port-plan.md), [Releases](docs/release.md).
 - [Speed](docs/perf.md) and the [changelog](CHANGELOG.md).
 

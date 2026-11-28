@@ -10,6 +10,10 @@ namespace eval ol::panel {
     variable filter ""
     variable plugin ""       ;# the plugin of the activity report, or "" for all
     variable seenpage ""     ;# the page of the seen list, or "" for all
+    variable tasktext ""
+    variable taskkind tag
+    variable taskarg ""
+    variable taskmsg ""
     variable verified ""
     variable timer ""
 }
@@ -31,7 +35,7 @@ proc ol::panel::open {what} {
     pack forget $::ol::app::main
     pack $w -side left -fill both -expand 1
     .main.body.sb configure -command [list $w yview]
-    wm title . "[dict get {plugins Plugins activity {Activity report} seen {What plugins have seen}} $what] - Outliner"
+    wm title . "[dict get {plugins Plugins activity {Activity report} seen {What plugins have seen} tasks {Agent tasks}} $what] - Outliner"
     render
     $w yview moveto 0
 }
@@ -119,6 +123,7 @@ proc ol::panel::render {} {
     switch -- $kind {
         plugins {Plugins}
         seen {Seen}
+        tasks {Tasks}
         default {Activity}
     }
     $w yview moveto $y
@@ -281,6 +286,71 @@ proc ol::panel::Seen {} {
         Add "\u2022  $what" in
         Add "    [expr {$count == 1 ? "1 time" : "$count times"}], last at [Time $time]\n" {in dim small}
     }
+}
+
+# The panel of agent tasks: the task, the scope, and the preview of the
+# blocks that the task gets.
+proc ol::panel::Tasks {} {
+    variable w
+    variable tasktext
+    variable taskkind
+    variable taskarg
+    variable taskmsg
+    Add "Agent tasks\n" h1
+    Add "A task is work for a language model on a part of your notes. The app finds the blocks of the scope and shows them here. The task gets only these blocks. Private pages and blocks never go to a task.\n" dim
+    lassign [ol::task::available] ok reason
+    if {!$ok} {
+        Add "\nNot in this version. " {b bad}
+        Add "$reason You can set a scope and see its preview.\n" dim
+    }
+    Add "\nTask\n" h2
+    entry $w.t -width 80 -textvariable ::ol::panel::tasktext
+    $w window create end -window $w.t
+    Add "\n"
+    Add "Scope\n" h2
+    Pill "A tag or a page link" [expr {$taskkind eq "tag"}] {set ::ol::panel::taskkind tag; ol::panel::render}
+    Pill "A query" [expr {$taskkind eq "query"}] {set ::ol::panel::taskkind query; ol::panel::render}
+    Pill "A list of pages" [expr {$taskkind eq "pages"}] {set ::ol::panel::taskkind pages; ol::panel::render}
+    Add "\n"
+    entry $w.s -width 60 -textvariable ::ol::panel::taskarg
+    bind $w.s <Return> {ol::panel::render}
+    $w window create end -window $w.s
+    Add "   "
+    Add "Show the preview" link {ol::panel::render}
+    Add "\n"
+    Add [dict get {tag "Example: project-x" query "Example: (and [[project-x]] (task TODO))" pages "Example: Page one, Page two"} $taskkind] {dim small}
+    Add "\n"
+    if {[string trim $taskarg] eq ""} return
+    set arg [string trim $taskarg]
+    if {$taskkind eq "pages"} {
+        set arg {}
+        foreach name [split $taskarg ,] {lappend arg [string trim $name]}
+    }
+    set r [ol::task::resolve [list $taskkind $arg]]
+    set pv [ol::task::preview $r]
+    Add "What the task gets\n" h2
+    if {[dict get $r error] ne ""} {Add "[dict get $r error]\n" bad}
+    Add "[dict get $pv blocks] blocks of [dict get $pv pages] pages, [dict get $pv characters] characters." b
+    if {[dict get $pv withheld]} {Add "   [dict get $pv withheld] private blocks stay out." good}
+    Add "\n"
+    foreach row [dict get $pv rows] {
+        lassign $row name n
+        Add "\u2022  " in
+        Add $name {in link} [list ol::app::open [list page [ol::graph::lc $name]]]
+        Add "    $n [expr {$n == 1 ? "block" : "blocks"}]\n" {in dim small}
+    }
+    Add "\n"
+    Add " Run the task " pill [list ol::panel::task_run [list $taskkind $arg]]
+    if {$taskmsg ne ""} {Add "   $taskmsg" bad}
+    Add "\n\nThe text below is all that leaves the app for the task.\n" {dim small}
+    Add "[ol::task::package $r]\n" mono
+}
+
+proc ol::panel::task_run {scope} {
+    variable tasktext
+    variable taskmsg
+    if {[catch {ol::task::run $tasktext $scope} err]} {set taskmsg $err} else {set taskmsg ""}
+    render
 }
 
 proc ol::panel::Time {ms} {

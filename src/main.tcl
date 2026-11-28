@@ -12,7 +12,7 @@ namespace eval ol {
 }
 
 foreach f {lib/fmt lib/block lib/date lib/edn lib/graph lib/outline lib/query lib/datalog
-    lib/export lib/sha256 lib/db lib/plugin ui/theme ui/view ui/edit ui/popup ui/app ui/graphview ui/dialogs} {
+    lib/export lib/sha256 lib/db lib/plugin lib/task ui/theme ui/view ui/edit ui/popup ui/app ui/graphview ui/dialogs} {
     set p [file join $ol::dir $f.tcl]
     if {[file exists $p]} {source $p}
 }

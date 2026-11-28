@@ -554,6 +554,7 @@ proc ol::app::builtin_commands {} {
         "Export the graph: Markdown pages" {ol::app::export_graph md}
         "Export the graph: JSON" {ol::app::export_graph json}
         "Plugins" {ol::panel::open plugins}
+        "Agent tasks" {ol::panel::open tasks}
         "Plugin activity report" {ol::panel::show_activity ""}
         "What plugins have seen of this page" {ol::panel::show_seen "" [ol::graph::pagename [ol::app::current_page]]}
         "Undo" {ol::edit::undo $::ol::app::main}

@@ -18,6 +18,7 @@ Outliner is Tcl code that runs on the ztk program. `tools/build.sh` puts the scr
 | `src/lib/export.tcl` | Export | no |
 | `src/lib/sha256.tcl` | SHA-256 for the activity log | no |
 | `src/lib/plugin.tcl` | Plugins: manifests, scope, grants, the API, the activity log | no |
+| `src/lib/task.tcl` | Agent tasks: the scope, the preview, and the text of a task | no |
 | `src/ui/theme.tcl` | Colors, the stylesheet, the tags of a view | yes |
 | `src/ui/view.tcl` | A view: rows and their rendered text | yes |
 | `src/ui/edit.tcl` | The editor: keys, pointer, selection, clipboard | yes |

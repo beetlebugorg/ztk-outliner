@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 set ::here [file dirname [file normalize [info script]]]
 set ::src [file join [file dirname $::here] src]
-foreach f {fmt block date edn graph outline query datalog export sha256 plugin} {
+foreach f {fmt block date edn graph outline query datalog export sha256 plugin task} {
     set p [file join $::src lib $f.tcl]
     if {[file exists $p]} {source $p}
 }

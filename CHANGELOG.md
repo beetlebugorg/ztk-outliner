@@ -37,9 +37,13 @@ The first version. Outliner is a port of Logseq (the file graph, tag 0.10.9) to 
 - An activity report with each read, change, and blocked call, a search, and a hash chain.
 - A list of each block that a plugin received.
 
+### Agent tasks
+
+- A panel for a task and its scope (a tag, a query, or a list of pages), with a preview of each block that the task gets. The run of a task is not in this version.
+
 ### Not in this version
 
 - Plugins in a virtual machine or a child process. The ztk program does not give these levels yet. A plugin runs in a safe interpreter or in the WebAssembly engine inside the app.
-- Agent tasks with a language model.
+- The run of an agent task with a language model in a virtual machine.
 - The DB graph.
 - Whiteboards, PDF annotation, flashcards, and sync.
