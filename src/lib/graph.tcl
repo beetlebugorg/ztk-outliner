@@ -53,16 +53,49 @@ proc ol::graph::Reset {} {
 }
 
 # ---- Files ---------------------------------------------------------------
+#
+# Each file access of the graph goes through ol::fs. On a desktop it uses
+# the files of the system. In a browser the page has no file command, so
+# the files are in memory, and each write goes to the page as a line of
+# output that the page stores (see web/index.html).
 
-proc ol::graph::readfile {path} {
+namespace eval ol::fs {
+    variable virtual 0
+    variable VF          ;# path to text, for the files in memory
+    variable VT          ;# path to a change count, in place of a time
+    variable tick 0
+    array set VF {}
+    array set VT {}
+}
+
+# Puts a file in memory. The page calls it before the graph opens.
+proc ol::fs::put {path text} {
+    variable VF; variable VT; variable tick
+    set VF($path) $text
+    set VT($path) [incr tick]
+}
+
+proc ol::fs::read {path} {
+    variable virtual; variable VF
+    if {$virtual} {
+        if {![info exists VF($path)]} {error "no such file: $path"}
+        return $VF($path)
+    }
     set ch [::open $path r]
     fconfigure $ch -translation binary
-    set data [read $ch]
+    set data [::read $ch]
     close $ch
     return [encoding convertfrom utf-8 $data]
 }
 
-proc ol::graph::writefile {path text} {
+proc ol::fs::write {path text} {
+    variable virtual
+    if {$virtual} {
+        put $path $text
+        # The page reads this line and stores the file.
+        puts "\x1eOLFS [list write $path [binary encode base64 [encoding convertto utf-8 $text]]]"
+        return
+    }
     file mkdir [file dirname $path]
     set tmp $path.outliner-tmp
     set ch [::open $tmp w]
@@ -71,6 +104,38 @@ proc ol::graph::writefile {path text} {
     close $ch
     file rename -force $tmp $path
 }
+
+proc ol::fs::exists {path} {
+    variable virtual; variable VF
+    if {$virtual} {return [info exists VF($path)]}
+    return [file exists $path]
+}
+
+# Gives {time size} of a file.
+proc ol::fs::stat {path} {
+    variable virtual; variable VF; variable VT
+    if {$virtual} {return [list $VT($path) [string length $VF($path)]]}
+    return [list [file mtime $path] [file size $path]]
+}
+
+# Lists the Markdown and Org files of a graph folder.
+proc ol::fs::list_graph {root} {
+    variable virtual; variable VF
+    if {!$virtual} {return [ol::graph::ListFiles $root 0]}
+    set out {}
+    set n [string length $root]
+    foreach path [array names VF] {
+        if {![string equal -length $n $root $path]} continue
+        set rel [string range $path [expr {$n + 1}] end]
+        set top [lindex [split $rel /] 0]
+        if {$top in {logseq assets draws whiteboards}} continue
+        if {[string tolower [file extension $path]] in {.md .org .markdown}} {lappend out $path}
+    }
+    return [lsort $out]
+}
+
+proc ol::graph::readfile {path} {return [ol::fs::read $path]}
+proc ol::graph::writefile {path text} {ol::fs::write $path $text}
 
 # ---- Config --------------------------------------------------------------
 
@@ -81,7 +146,7 @@ proc ol::graph::LoadConfig {} {
         workflow now pagesdir pages journalsdir journals nameformat legacy \
         favorites {} defaultqueries {} macros {} hidden {} journaltemplate "" raw {map {}}]
     set f [file join $root logseq config.edn]
-    if {![file exists $f]} {
+    if {![ol::fs::exists $f]} {
         # A folder with no config is a new graph in the current name format.
         dict set cfg nameformat triple-lowbar
         return
@@ -217,12 +282,12 @@ proc ol::graph::open {dir {cache ""}} {
     variable textpending
     variable FS; variable FE
     Reset
-    set root [file normalize $dir]
+    set root [expr {$::ol::fs::virtual ? $dir : [file normalize $dir]}]
     set cachefile $cache
     LoadConfig
-    set files [ListFiles $root 0]
+    set files [ol::fs::list_graph $root]
     set cached [dict create]
-    if {$cache ne "" && [file exists $cache]} {
+    if {$cache ne "" && [ol::fs::exists $cache]} {
         catch {
             set lines [split [readfile $cache] \n]
             if {[lindex $lines 0] eq "outliner-index 3 $root"} {
@@ -235,7 +300,7 @@ proc ol::graph::open {dir {cache ""}} {
     }
     foreach f $files {
         set FE($f) 1
-        set FS($f) [list [file mtime $f] [file size $f]]
+        set FS($f) [ol::fs::stat $f]
         Register $f
         if {[dict exists $cached $f]} {
             lassign [dict get $cached $f] path mtime size title refs uuids aliases markers
@@ -489,7 +554,7 @@ proc ol::graph::pagefile {name} {
     set PF($key) $f
     set PJ($key) $day
     set FP($f) $key
-    set FE($f) [file exists $f]
+    set FE($f) [ol::fs::exists $f]
     if {$FE($f)} {
         Load $f
     } else {
@@ -865,7 +930,7 @@ proc ol::graph::flush {} {
         if {!$FE($f) && [string trim $t] eq ""} continue
         writefile $f $t
         set FE($f) 1
-        set FS($f) [list [file mtime $f] [file size $f]]
+        set FS($f) [ol::fs::stat $f]
         incr n
     }
     set dirty [dict create]
@@ -883,8 +948,8 @@ proc ol::graph::refresh {} {
     variable root; variable FS; variable FE; variable FL; variable dirty
     variable pending
     set changed {}
-    foreach f [ListFiles $root 0] {
-        set st [list [file mtime $f] [file size $f]]
+    foreach f [ol::fs::list_graph $root] {
+        set st [ol::fs::stat $f]
         if {[info exists FS($f)] && $FS($f) eq $st} continue
         if {[dict exists $dirty $f]} continue
         if {![info exists FS($f)]} {
