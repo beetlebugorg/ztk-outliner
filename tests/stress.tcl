@@ -128,7 +128,7 @@ stress::steps "scroll: a huge page, 3 lines a frame" 300 {$::stress::t yview scr
 stress::steps "scroll: a huge page, a page a frame" 100 {$::stress::t yview scroll 1 pages}
 stress::step "scroll: a huge page, to the end" {$::stress::t yview moveto 1}
 stress::step "scroll: a huge page, to the start" {$::stress::t yview moveto 0}
-stress::steps "scroll: a huge page, the wheel" 120 {ztk::inject . wheel 0 -120 400 300}
+stress::steps "scroll: a huge page, the wheel" 120 {ztk::inject . wheel 400 300 -120}
 stress::show {page long}; update
 stress::steps "scroll: long blocks, 3 lines a frame" 200 {$::stress::t yview scroll 3 units}
 stress::show {page wide}; update
