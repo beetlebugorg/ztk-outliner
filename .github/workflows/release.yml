@@ -1,0 +1,176 @@
+name: Release
+# A tag vX.Y.Z-beta.N builds each program and makes a draft release.
+# docs/release.md has the steps and the setup of the macOS signature.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+      - name: Check the version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "variable version $version\$" src/main.tcl || { echo "::error::src/main.tcl does not have the version $version"; exit 1; }
+          test -n "$(tools/release-notes.sh "$version")" || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build each target
+        run: tools/build.sh x86_64-linux aarch64-linux x86_64-windows aarch64-macos x86_64-macos
+      - name: Tests
+        run: |
+          tools/build.sh
+          .deps/ztk/zig-out/bin/ztk --headless --allow clock,random,interp,package,thread tests/run.tcl
+          tools/uitest.sh tests/ui-edit.tcl .deps/ztk/zig-out/bin/ztk
+      - name: Pack Linux and Windows
+        run: |
+          mkdir -p out
+          for arch in x86_64 aarch64; do
+            d="outliner-$VERSION-$arch-linux"
+            mkdir "$d"
+            cp "dist/outliner-$arch-linux" "$d/outliner"
+            cp dist/outliner.desktop assets/icon.png LICENSE NOTICE README.md CHANGELOG.md "$d/"
+            mv "$d/icon.png" "$d/outliner.png"
+            tar czf "out/$d.tar.gz" "$d"
+          done
+          d="outliner-$VERSION-x86_64-windows"
+          mkdir "$d"
+          cp dist/outliner-x86_64-windows.exe "$d/Outliner.exe"
+          cp LICENSE NOTICE README.md CHANGELOG.md "$d/"
+          zip -qr "out/$d.zip" "$d"
+          tar cf out/macos-apps.tar -C dist aarch64-macos x86_64-macos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: out/
+
+  macos:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 60
+    environment: release
+    env:
+      APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+      APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+      APPLE_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
+      APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: out
+      - name: Make the universal app
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          tar xf out/macos-apps.tar
+          rm out/macos-apps.tar
+          cp -R aarch64-macos/Outliner.app Outliner.app
+          lipo -create aarch64-macos/Outliner.app/Contents/MacOS/Outliner \
+              x86_64-macos/Outliner.app/Contents/MacOS/Outliner \
+              -output Outliner.app/Contents/MacOS/Outliner
+          chmod +x Outliner.app/Contents/MacOS/Outliner
+          lipo -info Outliner.app/Contents/MacOS/Outliner
+      - name: Check the secrets
+        id: secrets
+        run: |
+          missing=""
+          for name in APPLE_CERT_P12_BASE64 APPLE_CERT_PASSWORD APPLE_TEAM_ID APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER APPLE_NOTARY_KEY_P8; do
+            eval "value=\${$name}"
+            if [ -z "$value" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::The macOS app is NOT signed with a Developer ID and NOT notarized. Missing secrets in the environment release:$missing. See docs/release.md."
+            echo "### macOS: not signed, not notarized" >> "$GITHUB_STEP_SUMMARY"
+            echo "Missing secrets in the environment \`release\`:$missing. The disk image has an ad hoc signature. See docs/release.md." >> "$GITHUB_STEP_SUMMARY"
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "sign=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Sign with the Developer ID
+        if: steps.secrets.outputs.sign == 'true'
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          keypass="$(uuidgen)"
+          cert="$RUNNER_TEMP/cert.p12"
+          printf '%s' "$APPLE_CERT_P12_BASE64" | base64 --decode > "$cert"
+          security create-keychain -p "$keypass" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keypass" "$keychain"
+          security import "$cert" -k "$keychain" -P "$APPLE_CERT_PASSWORD" -T /usr/bin/codesign > /dev/null
+          rm -f "$cert"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keypass" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" | awk -F'"' '/Developer ID Application/ {print $2; exit}')
+          test -n "$identity" || { echo "::error::The certificate is not a Developer ID Application certificate."; exit 1; }
+          codesign --force --options runtime --timestamp --entitlements packaging/entitlements.plist \
+              --sign "$identity" Outliner.app
+          codesign --verify --strict --verbose=2 Outliner.app
+      - name: Sign ad hoc
+        if: steps.secrets.outputs.sign != 'true'
+        run: codesign --force --entitlements packaging/entitlements.plist --sign - Outliner.app
+      - name: Make the disk image
+        run: |
+          mkdir dmg
+          cp -R Outliner.app dmg/
+          ln -s /Applications dmg/Applications
+          cp LICENSE NOTICE dmg/
+          hdiutil create -volname "Outliner $VERSION" -srcfolder dmg -ov -format UDZO \
+              "out/Outliner-$VERSION-macos-universal.dmg"
+      - name: Notarize and staple
+        if: steps.secrets.outputs.sign == 'true'
+        run: |
+          dmg="out/Outliner-$VERSION-macos-universal.dmg"
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          identity=$(security find-identity -v -p codesigning "$keychain" | awk -F'"' '/Developer ID Application/ {print $2; exit}')
+          codesign --force --timestamp --sign "$identity" "$dmg"
+          key="$RUNNER_TEMP/notary.p8"
+          printf '%s' "$APPLE_NOTARY_KEY_P8" > "$key"
+          xcrun notarytool submit "$dmg" --key "$key" --key-id "$APPLE_NOTARY_KEY_ID" \
+              --issuer "$APPLE_NOTARY_ISSUER" --wait --timeout 30m > "$RUNNER_TEMP/notary.txt" || true
+          rm -f "$key"
+          grep -E "status:" "$RUNNER_TEMP/notary.txt" | tail -1
+          grep -q "status: Accepted" "$RUNNER_TEMP/notary.txt" || { echo "::error::The notary service did not accept the disk image."; exit 1; }
+          xcrun stapler staple "$dmg"
+          xcrun stapler validate "$dmg"
+          spctl --assess --type open --context context:primary-signature -v "$dmg"
+          echo "### macOS: signed with the Developer ID, notarized, and stapled" >> "$GITHUB_STEP_SUMMARY"
+      - name: Delete the keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: out/*.dmg
+
+  release:
+    needs: [build, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir files
+          cp art/build/*.tar.gz art/build/*.zip art/macos/*.dmg files/
+          (cd files && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          tools/release-notes.sh "$version" > notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --prerelease --title "Outliner $version" \
+              --notes-file notes.md files/*

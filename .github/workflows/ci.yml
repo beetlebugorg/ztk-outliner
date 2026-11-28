@@ -1,0 +1,36 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+      - name: Cache the ztk build
+        uses: actions/cache@v4
+        with:
+          path: |
+            .deps
+            ~/.cache/zig
+          key: ztk-${{ runner.os }}-${{ hashFiles('deps.lock') }}
+      - name: Build Outliner
+        run: tools/build.sh
+      - name: Library tests
+        run: .deps/ztk/zig-out/bin/ztk --headless --allow clock,random,interp,package,thread tests/run.tcl
+      - name: Editor tests
+        run: |
+          tools/uitest.sh tests/ui-edit.tcl .deps/ztk/zig-out/bin/ztk
+          tools/uitest.sh tests/ui-plugin.tcl .deps/ztk/zig-out/bin/ztk
+      - name: The bundled program starts
+        run: |
+          cp -r tests/graph /tmp/graph
+          printf 'update\nputs "pages: [llength [ol::graph::pages]]"\nexit\n' > /tmp/start.tcl
+          OUTLINER_HOME=/tmp/home ZTK_HEADLESS=1 dist/outliner --run /tmp/start.tcl /tmp/graph | grep "pages: 10"
