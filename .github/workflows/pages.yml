@@ -1,0 +1,54 @@
+name: Pages
+# Builds the site page and the web version, and puts them on GitHub Pages:
+# the site at the root, and the app in app/.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.0
+      - name: Cache the ztk build
+        uses: actions/cache@v4
+        with:
+          path: |
+            .deps
+            ~/.cache/zig
+          key: ztk-web-${{ runner.os }}-${{ hashFiles('deps.lock') }}
+      - name: Build the web version
+        run: tools/build-web.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The web version loads the demo graph
+        run: CHROMIUM=$(command -v google-chrome) node tools/web-check.mjs dist/web
+      - name: Put the site and the app together
+        run: |
+          mkdir -p _site
+          cp -r docs/site/. _site/
+          cp -r dist/web _site/app
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

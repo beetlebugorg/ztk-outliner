@@ -7,15 +7,18 @@
 #   --run FILE           a script that runs after the window is up (tests)
 
 namespace eval ol {
-    variable dir [file dirname [file normalize [info script]]]
+    variable dir ""
+    catch {set dir [file dirname [file normalize [info script]]]}
     variable version 0.1.0
+    variable web [info exists ::ol_web]    ;# 1 in the build for a browser
 }
 
-foreach f {lib/fmt lib/block lib/date lib/edn lib/graph lib/outline lib/query lib/datalog
+# The web build has each file in one script, so it loads no file here.
+if {!$ol::web} {foreach f {lib/fmt lib/block lib/date lib/edn lib/graph lib/outline lib/query lib/datalog
     lib/export lib/sha256 lib/db lib/plugin lib/task ui/theme ui/view ui/edit ui/popup ui/app ui/graphview ui/dialogs} {
     set p [file join $ol::dir $f.tcl]
     if {[file exists $p]} {source $p}
-}
+}}
 
 # Gives the folder of the user data of the app: the index caches, the
 # settings, and the plugins.
@@ -101,4 +104,25 @@ proc ol::main {argv} {
     }
 }
 
-ol::main $argv
+# Starts the app in a browser. The page puts the files of the graph in
+# memory first (ol::fs::put) and gives the day, because the web build has
+# no clock command.
+proc ol::web_start {theme day} {
+    variable settings [dict create]
+    set ::ol::fs::virtual 1
+    ol::date::now_set $day
+    set ol::theme::name $theme
+    ztk::style add [ol::theme::css]
+    ol::graph::open /graph ""
+    ol::app::build
+    ol::app::builtin_commands
+    if {[ol::graph::exists "start here"]} {
+        ol::app::open {page {start here}}
+    } else {
+        ol::app::open {journals}
+    }
+    after idle ol::app::scan
+    puts "\x1eOLREADY [llength [ol::graph::pages]]"
+}
+
+if {!$ol::web} {ol::main $argv}

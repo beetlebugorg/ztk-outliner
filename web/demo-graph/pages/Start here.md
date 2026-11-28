@@ -1,0 +1,9 @@
+- Welcome to **Outliner** in your browser.
+- This graph is a demo. Your changes stay in this browser, in its private file store.
+	- Click a block and type. Press Enter for a new block, and Tab to indent.
+	- Type `[[` for a link to a page, such as [[Outliner]] or [[Reading list]].
+	- Type `/` for the commands.
+	- Press Ctrl+K to search.
+- TODO Try the checkbox of this task
+- Pages to look at: [[Outliner]], [[Tcl]], [[Ada Lovelace]], and the journals.
+- {{query (task TODO DOING)}}

@@ -108,6 +108,9 @@ proc ol::task::preview {resolved} {
 
 # Tells if this program can run a task. Gives {0 reason} or {1 ""}.
 proc ol::task::available {} {
+    if {[info exists ::ol::web] && $::ol::web} {
+        return [list 0 "A browser has no virtual machine and no local model for a task."]
+    }
     set missing {}
     foreach p {ztcl::llm ztcl::vm} {
         if {[catch {package require $p}]} {lappend missing $p}

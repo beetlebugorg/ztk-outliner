@@ -5,6 +5,10 @@ Outliner is an outliner for notes in plain Markdown and Org files, with links, j
 > [!NOTE]
 > "Outliner" is a working name. Outliner is not a product of Logseq Inc. This is a beta: keep a backup of your graph.
 
+**[Try it in your browser](https://beetlebugorg.github.io/ztk-outliner/app/)** with a demo graph. Nothing to install: the notes stay in the file store of your browser. [Outliner in a browser](docs/guide/web.md) has the details.
+
+[![Outliner in a browser with the demo graph](docs/screens/web.png)](https://beetlebugorg.github.io/ztk-outliner/app/)
+
 ![The journals in Outliner: tasks, links, tags, and the default query of the day](docs/screens/journals-light.png)
 
 ## Your notes stay yours
@@ -34,6 +38,7 @@ Plugins in an isolated virtual machine, and tasks for a language model that sees
 - **Search** of page names and block text.
 - **The graph view**, the right sidebar, a light and a dark theme.
 - **Export** as Markdown, text, HTML, OPML, and JSON.
+- **On the web.** The same app runs in a browser, with your notes in its private file store or in a folder that you pick.
 - **Fast.** A graph of 10,730 pages opens in 0.6 s. A typed character needs 0.5 ms of script. [Speed](docs/perf.md) has each number.
 
 | | |
@@ -54,7 +59,7 @@ dist/outliner ~/Documents/my-graph
 
 ## Documentation
 
-- The user guide: [Get started](docs/guide/getting-started.md), [The outliner](docs/guide/outliner.md), [Links](docs/guide/links.md), [Journals](docs/guide/journals.md), [Queries](docs/guide/queries.md), [Plugins](docs/guide/plugins.md), [Agent tasks](docs/guide/tasks.md), [Security](docs/guide/security.md), [Keyboard](docs/guide/keyboard.md), [Move a Logseq graph](docs/guide/from-logseq.md).
+- The user guide: [Get started](docs/guide/getting-started.md), [The outliner](docs/guide/outliner.md), [Links](docs/guide/links.md), [Journals](docs/guide/journals.md), [Queries](docs/guide/queries.md), [Plugins](docs/guide/plugins.md), [Agent tasks](docs/guide/tasks.md), [In a browser](docs/guide/web.md), [Security](docs/guide/security.md), [Keyboard](docs/guide/keyboard.md), [Move a Logseq graph](docs/guide/from-logseq.md).
 - For developers: [Architecture](docs/dev/architecture.md), [The plugin API](docs/dev/plugins.md), [Build and test](docs/dev/building.md), [The port plan](docs/port-plan.md), [Releases](docs/release.md).
 - [Speed](docs/perf.md) and the [changelog](CHANGELOG.md).
 

@@ -1,0 +1,3 @@
+- [[Outliner]]
+- [[Projects/Outliner]]
+  - A page in a namespace

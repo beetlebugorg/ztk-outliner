@@ -41,6 +41,10 @@ The first version. Outliner is a port of Logseq (the file graph, tag 0.10.9) to 
 
 - A panel for a task and its scope (a tag, a query, or a list of pages), with a preview of each block that the task gets. The run of a task is not in this version.
 
+### The web version
+
+- The app runs in a browser with the web build of ztk. The notes are in the private file store of the browser, or in a folder of the computer in Chrome and Edge. Plugins and the run of agent tasks are off there.
+
 ### Not in this version
 
 - Plugins in a virtual machine or a child process. The ztk program does not give these levels yet. A plugin runs in a safe interpreter or in the WebAssembly engine inside the app.

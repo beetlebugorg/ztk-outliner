@@ -68,6 +68,21 @@ From `tests/t-plugin.tcl`:
 
 The hash chain is made when the log goes to the file, not at each call.
 
+## The web version
+
+From `tools/build-web.sh` and `tools/web-check.mjs`, with the web build of ztk at the pin and headless Chromium on the same host:
+
+| File | Size | gzip -9 | brotli -q 11 |
+|---|---|---|---|
+| `ztk.wasm` (ztcl, ztk, the fonts, the CPU renderer) | 7,549,935 bytes | 2,361,222 bytes | 1,603,871 bytes |
+| `app.tcl` (the scripts of Outliner) | 321 kB | 76 kB | 64 kB |
+
+| Step | Time |
+|---|---|
+| From the navigation to the demo graph on the screen, files from the local server | 0.5 to 0.6 s |
+
+The page shows a progress bar while it loads `ztk.wasm`. GitHub Pages sends the files with gzip.
+
 ## Run the measurement
 
 ```sh

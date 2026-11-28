@@ -7,6 +7,8 @@ Outliner is Tcl code that runs on the ztk program. `tools/build.sh` puts the scr
 | File | What it has | Uses Tk |
 |---|---|---|
 | `src/main.tcl` | The start: the options, the settings, the load of each file | yes |
+| `src/lib/webshim.tcl` | The `file` path commands and `encoding` for the web build, which has neither | no |
+| `web/index.html` | The page of the web version: the loading screen, the file store, the folder button | - |
 | `src/lib/fmt.tcl` | The file format: text to chunks and back | no |
 | `src/lib/block.tcl` | The analysis of block content, and inline markup | no |
 | `src/lib/date.tcl` | Journal dates | no |

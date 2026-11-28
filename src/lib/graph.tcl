@@ -93,7 +93,8 @@ proc ol::fs::write {path text} {
     if {$virtual} {
         put $path $text
         # The page reads this line and stores the file.
-        puts "\x1eOLFS [list write $path [binary encode base64 [encoding convertto utf-8 $text]]]"
+        set map [list \\ \\\\ \n \\n \r \\r \t \\t]
+        puts "\x1eOLFS [string map $map $path]\t[string map $map $text]"
         return
     }
     file mkdir [file dirname $path]

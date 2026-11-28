@@ -145,6 +145,10 @@ proc ol::panel::Plugins {} {
     Add "private:: true" mono
     Add ".\n" dim
     set ids [ol::plugin::ids]
+    if {$::ol::web} {
+        Add "\nIn a browser, Outliner loads no plugin from a folder, and no virtual machine exists for a plugin. Use the desktop program for plugins.\n" dim
+        return
+    }
     if {![llength $ids]} {
         Add "\nNo plugin is installed. Put a plugin folder in " dim
         Add [file join [ol::datadir] plugins] mono
