@@ -55,58 +55,64 @@ proc ol::fmt::parse {text format} {
 }
 
 proc ol::fmt::ParseMd {lines} {
+    # One regular expression finds each line that can start a block. The
+    # text between two starts is one block, so the work in Tcl is per
+    # block and not per line.
+    set body [join $lines \n]
     set chunks {}
     set stack {}
     set unit ""
     set regular 1
-    set cur {}          ;# source lines of the open chunk
-    set body {}         ;# content lines of the open chunk
-    set kind pre
-    set level 1
-    set prefix ""
-    set fence 0
     set indents {}
-    foreach line $lines {
-        set l [string trimright $line \r]
-        if {!$fence && [regexp {^([ \t]*)-( (.*))?$} $l -> ws rest text]} {
-            # A new block. Close the open chunk first.
-            if {[llength $cur] || $kind eq "block"} {
-                lappend chunks [Close $kind $level $cur $body]
+    set starts {}
+    foreach m [regexp -all -inline -indices -line {^[ \t]*-(?: |\r?$)} $body] {
+        lappend starts [lindex $m 0]
+    }
+    set n [llength $starts]
+    set end [string length $body]
+    set first [expr {$n ? [lindex $starts 0] : $end + 1}]
+    if {$first > 0} {
+        # The text before the first block.
+        set src [string range $body 0 [expr {$first - 2}]]
+        set pl {}
+        foreach l [split $src \n] {lappend pl [string trimright $l \r]}
+        lappend chunks [Close pre 1 [list $src] $pl]
+        lset chunks end 2 $src
+    }
+    set i 0
+    while {$i < $n} {
+        set a [lindex $starts $i]
+        incr i
+        set b [expr {$i < $n ? [lindex $starts $i] - 2 : $end - 1}]
+        set src [string range $body $a $b]
+        if {[string first ``` $src] >= 0 || [string first ~~~ $src] >= 0} {
+            # A code fence can hide the start of the next block.
+            while {$i < $n && [OpenFence $src]} {
+                incr i
+                set b [expr {$i < $n ? [lindex $starts $i] - 2 : $end - 1}]
+                set src [string range $body $a $b]
             }
-            set w [width $ws]
-            while {[llength $stack] && [lindex $stack end] >= $w} {
-                set stack [lrange $stack 0 end-1]
-            }
-            lappend stack $w
-            set level [llength $stack]
-            lappend indents $level $ws
-            set kind block
-            set prefix "$ws  "
-            set cur [list $line]
-            set body [list $text]
-            set fence [IsFence $text]
-            continue
         }
-        lappend cur $line
-        if {$kind eq "block"} {
-            set n [string length $prefix]
-            if {[string equal -length $n $prefix $l]} {
-                set c [string range $l $n end]
-            } elseif {$fence} {
-                set c $l
-            } else {
-                set c [string trimleft $l]
-            }
-            lappend body $c
-            if {[IsFence [string trimleft $c]]} {set fence [expr {!$fence}]}
+        set dash [string first - $src]
+        set ws [string range $src 0 [expr {$dash - 1}]]
+        if {$ws eq ""} {
+            set w 0
         } else {
-            lappend body $l
+            set w [string length [string map [list \t "    "] $ws]]
         }
+        while {[llength $stack] && [lindex $stack end] >= $w} {
+            set stack [lrange $stack 0 end-1]
+        }
+        lappend stack $w
+        set level [llength $stack]
+        if {$level > 1 || $ws ne ""} {lappend indents $level $ws}
+        if {[string first \n $src] < 0} {
+            set content [string trimright [string range $src [expr {$dash + 2}] end] \r]
+        } else {
+            set content [Content $src $dash $ws]
+        }
+        lappend chunks [list block $level $src $content]
     }
-    if {[llength $cur] || $kind eq "block"} {
-        lappend chunks [Close $kind $level $cur $body]
-    }
-    # Find the indent unit and check that the file is regular.
     foreach {lv ws} $indents {
         if {$lv == 2 && $unit eq ""} {set unit $ws}
     }
@@ -115,6 +121,54 @@ proc ol::fmt::ParseMd {lines} {
     }
     if {$unit eq ""} {set unit "\t"}
     return [dict create chunks $chunks unit $unit regular $regular]
+}
+
+# Gives the content of a block of many lines from its source text.
+proc ol::fmt::Content {src dash ws} {
+    set prefix "$ws  "
+    set plen [string length $prefix]
+    set body {}
+    set fence 0
+    set k 0
+    foreach line [split $src \n] {
+        set l [string trimright $line \r]
+        if {$k == 0} {
+            set c [string range $l [expr {$dash + 2}] end]
+            set fence [IsFence $c]
+        } else {
+            if {[string equal -length $plen $prefix $l]} {
+                set c [string range $l $plen end]
+            } elseif {$fence} {
+                set c $l
+            } else {
+                set c [string trimleft $l]
+            }
+            if {[IsFence [string trimleft $c]]} {set fence [expr {!$fence}]}
+        }
+        lappend body $c
+        incr k
+    }
+    while {[llength $body] > 1 && [string trim [lindex $body end]] eq ""} {
+        set body [lrange $body 0 end-1]
+    }
+    return [join $body \n]
+}
+
+# Tells if the source text of a block ends inside a code fence.
+proc ol::fmt::OpenFence {src} {
+    set fence 0
+    set k 0
+    foreach line [split $src \n] {
+        set l [string trimright $line \r]
+        if {$k == 0} {
+            set d [string first - $l]
+            set fence [IsFence [string range $l [expr {$d + 2}] end]]
+        } elseif {[IsFence [string trimleft $l]]} {
+            set fence [expr {!$fence}]
+        }
+        incr k
+    }
+    return $fence
 }
 
 # Tells if a content line opens or closes a code fence.

@@ -11,7 +11,7 @@ namespace eval ol::edit {
 
 proc ol::edit::bind_view {t} {
     bindtags $t [list $t OlMouse OlNav OlWheel]
-    $t configure -insertwidth 0
+    $t configure -insertwidth 0 -insertbackground [ol::theme::color bg]
 }
 
 # ---- Start and stop ------------------------------------------------------
@@ -56,7 +56,7 @@ proc ol::edit::start {t r {pos end}} {
     set V($t,ehidden) [lindex [ol::block::split_hidden [ol::graph::content $id] [ol::graph::format_of $id]] 1]
     EditTags $t
     bindtags $t [list $t OlMouse OlEdit Text OlPost]
-    $t configure -insertwidth 2
+    $t configure -insertwidth 2 -insertbackground [ol::theme::color caret]
     SetCaret $t $pos
     focus $t
 }
@@ -161,7 +161,7 @@ proc ol::edit::Detach {t} {
     ol::popup::close $t
     set V($t,erow) ""
     bindtags $t [list $t OlMouse OlNav OlWheel]
-    $t configure -insertwidth 0
+    $t configure -insertwidth 0 -insertbackground [ol::theme::color bg]
     $t tag remove sel 1.0 end
 }
 

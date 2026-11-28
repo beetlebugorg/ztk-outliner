@@ -84,7 +84,8 @@ proc ol::theme::toggle {} {
 proc ol::theme::tags {t} {
     variable size
     set s $size
-    $t configure -font [list TkDefaultFont $s] -insertbackground [color caret] \
+    set caret [expr {$::ol::view::V($t,erow) eq "" ? [color bg] : [color caret]}]
+    $t configure -font [list TkDefaultFont $s] -insertbackground $caret \
         -selectbackground [color selbg] -selectforeground [color fg] \
         -background [color bg] -foreground [color fg]
     set ind 22

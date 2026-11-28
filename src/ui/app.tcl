@@ -304,24 +304,29 @@ proc ol::app::quit {} {
 # Scans the files of the graph in steps, so that the window stays live.
 proc ol::app::scan {} {
     variable status
+    variable scanned
+    if {![info exists scanned]} {set scanned 0}
     set before [ol::graph::scanleft]
     set left [ol::graph::scanstep 150]
-    if {[ol::graph::scanleft] > 0} {
+    if {$before > 0} {
+        set scanned 1
         set status "Indexing: [ol::graph::scanleft] files left"
+        if {[ol::graph::scanleft] == 0} {ol::graph::writecache}
     }
     if {$left > 0} {
         after 1 ol::app::scan
-        if {$before > 0 && [ol::graph::scanleft] == 0} {ScanDone}
         return
     }
-    if {$before > 0} {ScanDone}
+    ScanDone
 }
 
 proc ol::app::ScanDone {} {
     variable status
+    variable scanned
     set status "[llength [ol::graph::pages]] pages"
-    ol::graph::writecache
+    # The references and the queries can differ now.
     foreach t [ol::view::all] {ol::view::refresh $t}
+    set scanned 0
 }
 
 proc ol::app::toggle_theme {} {

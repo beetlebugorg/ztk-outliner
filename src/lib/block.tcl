@@ -472,3 +472,18 @@ proc ol::block::join_hidden {text hidden} {
     if {![llength $hidden]} {return $text}
     return "$text\n[join $hidden \n]"
 }
+
+# Gives the task marker of block content with no full analysis.
+proc ol::block::marker {content} {
+    variable markers
+    set c [string index $content 0]
+    if {$c eq "#"} {
+        if {![regexp {^#{1,6} ([A-Z-]+)(?: |\n|$)} $content -> w]} {return ""}
+    } elseif {[string is upper -strict $c]} {
+        if {![regexp {^([A-Z-]+)(?: |\n|$)} $content -> w]} {return ""}
+    } else {
+        return ""
+    }
+    if {$w in $markers} {return $w}
+    return ""
+}

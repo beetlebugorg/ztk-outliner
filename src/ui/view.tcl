@@ -179,7 +179,7 @@ proc ol::view::PageRows {t rowsVar key top today} {
     set ids [ol::graph::blocks $key]
     AddBlocks $t rows $ids 0 "" {}
     set day [ol::graph::journalday $key]
-    if {$today && $day == [ol::date::today] && [llength [info commands ::ol::query::run_form]]} {
+    if {$today && $day == [ol::date::today] && [ol::graph::scanleft] == 0} {
         foreach q [ol::graph::config defaultqueries] {
             QueryRows $t rows 0 adv $q $key
         }
@@ -242,6 +242,7 @@ proc ol::view::QueryRows {t rowsVar depth type query page} {
         set res [ol::query::run $query $page]
     }
     set title [dict get $res title]
+    if {$type ne "adv"} {set title "Results"}
     set err [dict get $res error]
     set items [dict get $res items]
     lappend rows [list qhead "" $depth [list title $title count [llength $items] error $err]]
@@ -754,6 +755,8 @@ proc ol::view::BlockIns {t id depth extra raw} {
                 E "\[#[dict get $m priority]\] " [concat $base prio f_b]
             }
             if {$done} {lappend extra_tags strike}
+            # A block can have a property as its first line.
+            if {$text eq "" && [string first :: $l] > 0} {set text $l}
         }
         set trimmed [string trim $text]
         set up [string toupper $trimmed]

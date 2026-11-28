@@ -28,11 +28,15 @@ namespace eval ol::graph {
     # Index: refs of a file, files that reference a page, file of a block id,
     # search text, alias to page, block id to block.
     variable IR; variable RB; variable UF; variable TX; variable AL; variable UB
-    variable IU; variable IA; variable IT
+    variable IU; variable IA; variable IT; variable IM
+    variable ppos 0
+    variable tpos 0
 }
 
 proc ol::graph::Reset {} {
-    foreach a {BC BL BK BS BF BX FL FM FP FS FE PN PF PJ IR RB UF TX AL UB IU IA IT} {
+    variable ppos 0
+    variable tpos 0
+    foreach a {BC BL BK BS BF BX FL FM FP FS FE PN PF PJ IR RB UF TX AL UB IU IA IT IM} {
         variable $a
         array unset $a
         array set $a {}
@@ -221,7 +225,7 @@ proc ol::graph::open {dir {cache ""}} {
     if {$cache ne "" && [file exists $cache]} {
         catch {
             set lines [split [readfile $cache] \n]
-            if {[lindex $lines 0] eq "outliner-index 2 $root"} {
+            if {[lindex $lines 0] eq "outliner-index 3 $root"} {
                 foreach line [lrange $lines 1 end] {
                     if {$line eq ""} continue
                     dict set cached [lindex $line 0] $line
@@ -234,9 +238,9 @@ proc ol::graph::open {dir {cache ""}} {
         set FS($f) [list [file mtime $f] [file size $f]]
         Register $f
         if {[dict exists $cached $f]} {
-            lassign [dict get $cached $f] path mtime size title refs uuids aliases
+            lassign [dict get $cached $f] path mtime size title refs uuids aliases markers
             if {[list $mtime $size] eq $FS($f)} {
-                ApplyIndex $f $title $refs $uuids $aliases
+                ApplyIndex $f $title $refs $uuids $aliases $markers
                 lappend textpending $f
                 continue
             }
@@ -277,13 +281,17 @@ proc ol::graph::Register {f} {
 }
 
 # Stores the index data of one file.
-proc ol::graph::ApplyIndex {f title refs uuids aliases} {
-    variable FP; variable PN; variable PF; variable PJ
+proc ol::graph::ApplyIndex {f title refs uuids aliases markers} {
+    variable FP; variable PN; variable PF; variable PJ; variable IM
+    set IM($f) $markers
     variable IR; variable RB; variable UF; variable AL; variable IU; variable IA; variable IT
     # Remove the old data of the file.
     if {[info exists IR($f)]} {
         foreach r $IR($f) {
-            if {[info exists RB($r)]} {dict unset RB($r) $f}
+            if {[info exists RB($r)]} {
+                set i [lsearch -exact $RB($r) $f]
+                if {$i >= 0} {set RB($r) [lreplace $RB($r) $i $i]}
+            }
         }
         foreach u $IU($f) {unset -nocomplain UF($u)}
         foreach a $IA($f) {unset -nocomplain AL($a)}
@@ -292,7 +300,7 @@ proc ol::graph::ApplyIndex {f title refs uuids aliases} {
     set IU($f) $uuids
     set IA($f) $aliases
     set IT($f) $title
-    foreach r $refs {dict set RB($r) $f 1}
+    foreach r $refs {lappend RB($r) $f}
     foreach u $uuids {set UF($u) $f}
     set key $FP($f)
     if {$title ne "" && [lc $title] ne $key && $PJ($key) == 0} {
@@ -340,36 +348,43 @@ proc ol::graph::IndexText {f text} {
             lappend uuids [string tolower $u]
         }
     }
+    set markers {}
+    foreach {m w} [regexp -all -inline -line {^[ \t]*(?:-|\*+) (?:#{1,6} )?(TODO|DOING|DONE|LATER|NOW|WAITING|WAIT|CANCELED|CANCELLED|IN-PROGRESS)(?: |\r?$)} $text] {
+        if {$w ni $markers} {lappend markers $w}
+    }
     set TX($f) [string tolower $text]
-    ApplyIndex $f $title [lsort -unique $pages] $uuids $aliases
+    ApplyIndex $f $title [lsort -unique $pages] $uuids $aliases $markers
 }
 
 # Scans up to n files of the queue. Gives the count of files that remain.
 proc ol::graph::scanstep {n} {
     variable pending
     variable textpending
+    variable ppos
+    variable tpos
     variable TX
     set k 0
-    while {$k < $n && [llength $pending]} {
-        set f [lindex $pending 0]
-        set pending [lrange $pending 1 end]
+    set np [llength $pending]
+    while {$k < $n && $ppos < $np} {
+        set f [lindex $pending $ppos]
+        incr ppos
         if {[catch {IndexText $f [readfile $f]}]} continue
         incr k
     }
-    while {$k < $n && [llength $textpending]} {
-        set f [lindex $textpending 0]
-        set textpending [lrange $textpending 1 end]
+    set nt [llength $textpending]
+    while {$k < $n && $tpos < $nt} {
+        set f [lindex $textpending $tpos]
+        incr tpos
         if {![info exists TX($f)]} {
             catch {set TX($f) [string tolower [readfile $f]]}
         }
         incr k
     }
-    return [expr {[llength $pending] + [llength $textpending]}]
+    return [expr {$np - $ppos + $nt - $tpos}]
 }
 
 proc ol::graph::scanall {} {
-    variable pending
-    set had [llength $pending]
+    set had [scanleft]
     while {[scanstep 500] > 0} {}
     if {$had} writecache
 }
@@ -377,18 +392,34 @@ proc ol::graph::scanall {} {
 # Gives the count of files that wait for the index (not for search text).
 proc ol::graph::scanleft {} {
     variable pending
-    return [llength $pending]
+    variable ppos
+    return [expr {[llength $pending] - $ppos}]
+}
+
+# Gives the files that have a block with one of the task markers. An empty
+# list of markers gives the files with any marker.
+proc ol::graph::markerfiles {markers} {
+    variable IM
+    set out {}
+    foreach {f have} [array get IM] {
+        if {![llength $have]} continue
+        if {![llength $markers]} {lappend out $f; continue}
+        foreach m $markers {
+            if {$m in $have} {lappend out $f; break}
+        }
+    }
+    return $out
 }
 
 proc ol::graph::writecache {} {
     variable cachefile
     variable root
-    variable FS; variable IR; variable IU; variable IA; variable IT; variable FE
+    variable FS; variable IR; variable IU; variable IA; variable IT; variable FE; variable IM
     if {$cachefile eq ""} return
-    set lines [list "outliner-index 2 $root"]
+    set lines [list "outliner-index 3 $root"]
     foreach f [array names IR] {
         if {![info exists FS($f)]} continue
-        lappend lines [list $f [lindex $FS($f) 0] [lindex $FS($f) 1] $IT($f) $IR($f) $IU($f) $IA($f)]
+        lappend lines [list $f [lindex $FS($f) 0] [lindex $FS($f) 1] $IT($f) $IR($f) $IU($f) $IA($f) $IM($f)]
     }
     catch {writefile $cachefile [join $lines \n]}
 }
@@ -907,7 +938,7 @@ proc ol::graph::reffiles {key} {
     set out [dict create]
     foreach n $names {
         if {[info exists RB($n)]} {
-            foreach f [dict keys $RB($n)] {dict set out $f 1}
+            foreach f $RB($n) {dict set out $f 1}
         }
     }
     return [list [dict keys $out] $names]
@@ -948,7 +979,7 @@ proc ol::graph::backlinks {name} {
 # Gives the count of the files that reference a page.
 proc ol::graph::refcount {key} {
     variable RB
-    if {[info exists RB($key)]} {return [dict size $RB($key)]}
+    if {[info exists RB($key)]} {return [llength $RB($key)]}
     return 0
 }
 
