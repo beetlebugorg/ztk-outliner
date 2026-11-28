@@ -273,8 +273,8 @@ proc ol::app::toggle_right {} {
     if {$rightshown} {
         pack forget .sep2 .right
     } else {
-        pack .sep2 -side left -fill y
-        pack .right -side left -fill y
+        pack .right -side right -fill y -before .main
+        pack .sep2 -side right -fill y -before .main
     }
     set rightshown [expr {!$rightshown}]
 }

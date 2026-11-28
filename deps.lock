@@ -1,0 +1,3 @@
+# The pinned sources of the programs that Outliner runs on.
+# ztk has the pin of ztcl in its build.zig.zon.
+ztk https://github.com/beetlebugorg/ztk b209521ae4f040a354cadd526e954bc18a2f02ec
