@@ -2,7 +2,7 @@
 
 ## Build
 
-Outliner needs Zig 0.17.0 for the build of ztk. `deps.lock` has the commit of ztk. ztk has the commit of ztcl in its `build.zig.zon`.
+Outliner needs Zig 0.17.0 for the build of ztk, and `glslc` on Linux for its Vulkan renderer. `deps.lock` has the commit of ztk. ztk has the commit of ztcl in its `build.zig.zon`.
 
 ```sh
 tools/build.sh                                  # this computer: dist/outliner
