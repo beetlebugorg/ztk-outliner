@@ -1,0 +1,31 @@
+Outliner
+Copyright (C) 2026 the Outliner authors
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your
+option) any later version. See the file LICENSE.
+
+Outliner is a port of Logseq to ztcl and ztk.
+
+  Logseq
+  https://github.com/logseq/logseq
+  Copyright (C) Logseq Inc. and the Logseq contributors
+  License: GNU Affero General Public License, version 3
+
+The file format, the outliner behavior, the query language, the commands,
+and the keyboard shortcuts follow Logseq. Parts of the code are ports of
+Logseq code from ClojureScript to Tcl. The reference version is the tag
+0.10.9 of Logseq (the file graph). Each ported source file names the
+Logseq module that it follows. docs/port-plan.md has the map of the
+features to the Logseq modules.
+
+The sample graph in tests/graph is new work of the Outliner authors.
+
+Outliner is not a product of Logseq Inc. "Logseq" is a name of its owner.
+Outliner does not use the name or the logo of Logseq as its own.
+
+Outliner runs on these programs, which have their own licenses:
+
+  ztcl   https://github.com/beetlebugorg/ztcl   BSD-2-Clause
+  ztk    https://github.com/beetlebugorg/ztk    BSD-2-Clause

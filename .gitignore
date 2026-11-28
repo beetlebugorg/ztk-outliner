@@ -1,0 +1,6 @@
+.tmp/
+dist/
+zig-cache/
+.zig-cache/
+*.outliner-tmp
+.outliner-index

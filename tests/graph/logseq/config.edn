@@ -1,0 +1,23 @@
+{:meta/version 1
+ ;; The sample graph of the tests.
+ :preferred-format :markdown
+ :preferred-workflow :now
+ :journal/page-title-format "MMM do, yyyy"
+ :file/name-format :triple-lowbar
+ :favorites ["Projects" "Reading list"]
+ :default-queries
+ {:journals
+  [{:title "NOW"
+    :query [:find (pull ?h [*])
+            :in $ ?start ?today
+            :where
+            [?h :block/marker ?marker]
+            [(contains? #{"NOW" "DOING"} ?marker)]
+            [?h :block/page ?p]
+            [?p :block/journal? true]
+            [?p :block/journal-day ?d]
+            [(>= ?d ?start)]
+            [(<= ?d ?today)]]
+    :inputs [:14d :today]
+    :collapsed? false}]}
+ :macros {"hello" "Hello, $1!"}}
