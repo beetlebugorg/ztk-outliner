@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outliner: private notes in plain files</title>
+<meta name="description" content="Outliner is a native outliner for Markdown and Org notes with links, journals, and queries. Plugins are off by default, each call is in an activity report, and private pages reach no plugin. A ztcl/ztk port of Logseq.">
+<link rel="icon" href="icon.png">
+<style>
+:root {
+  --bg: #ffffff; --bg2: #f5f7fa; --fg: #17202b; --muted: #5b6776; --line: #e2e7ee;
+  --accent: #1f6feb; --accent-fg: #ffffff; --good: #1a7f4b; --bad: #c93636; --card: #ffffff;
+  --shadow: 0 18px 50px rgba(20, 40, 80, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151a; --bg2: #181c23; --fg: #e3e8ee; --muted: #98a4b3; --line: #2a313b;
+    --accent: #5a9bff; --accent-fg: #0b1220; --good: #4cc38a; --bad: #ff7b7b; --card: #1b2028;
+    --shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font: 17px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+header.top { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
+header.top img { width: 34px; height: 34px; border-radius: 8px; }
+header.top .name { font-weight: 700; font-size: 19px; }
+header.top nav { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
+header.top nav a { color: var(--muted); }
+.hero { padding: 56px 0 28px; text-align: center; }
+.badge { display: inline-block; font-size: 13px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); margin-bottom: 22px; }
+h1 { font-size: clamp(36px, 6vw, 62px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -0.02em; }
+h1 em { font-style: normal; color: var(--accent); }
+.lead { font-size: 20px; color: var(--muted); max-width: 760px; margin: 0 auto 30px; }
+.buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+.btn { display: inline-block; padding: 12px 22px; border-radius: 10px; font-weight: 600; border: 1px solid var(--line); color: var(--fg); background: var(--card); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn:hover { text-decoration: none; filter: brightness(1.06); }
+.small { font-size: 14px; color: var(--muted); }
+.shot { margin: 36px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--card); }
+.shot img { display: block; width: 100%; height: auto; }
+.shot .bar { display: flex; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--bg2); }
+.shot .bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+section { padding: 72px 0; }
+section.alt { background: var(--bg2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+h2 { font-size: clamp(27px, 3.6vw, 38px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.01em; }
+.sub { color: var(--muted); max-width: 720px; margin: 0 0 34px; font-size: 18px; }
+.grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+.card h3 { margin: 0 0 6px; font-size: 18px; }
+.card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+.two { display: grid; gap: 34px; grid-template-columns: 1fr 1.25fr; align-items: center; }
+.two.flip { grid-template-columns: 1.25fr 1fr; }
+@media (max-width: 860px) { .two, .two.flip { grid-template-columns: 1fr; } header.top nav { display: none; } }
+ul.check { list-style: none; padding: 0; margin: 0; }
+ul.check li { padding: 7px 0 7px 30px; position: relative; }
+ul.check li::before { content: "✓"; position: absolute; left: 4px; color: var(--good); font-weight: 700; }
+ul.check li.next::before { content: "→"; color: var(--muted); }
+ul.check li.next { color: var(--muted); }
+.nums { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.num { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.num b { display: block; font-size: 34px; letter-spacing: -0.02em; }
+.num span { color: var(--muted); font-size: 15px; }
+table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+code { font: 14px/1.5 ui-monospace, "JetBrains Mono", Menlo, monospace; background: var(--bg2); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); }
+pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow: auto; }
+pre code { background: none; border: none; padding: 0; }
+.note { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; color: var(--muted); margin-top: 26px; }
+footer { padding: 40px 0 60px; color: var(--muted); font-size: 14.5px; }
+footer p { margin: 6px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="icon.png" alt="">
+    <span class="name">Outliner</span>
+    <nav>
+      <a href="#security">Security</a>
+      <a href="#features">Features</a>
+      <a href="#speed">Speed</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/beetlebugorg/ztk-outliner">Source</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <span class="badge">Beta · AGPL-3.0 · a ztcl/ztk port of Logseq</span>
+    <h1>Your notes. <em>Nobody else reads them.</em></h1>
+    <p class="lead">Outliner is a fast, native outliner for Markdown and Org notes, with links, journals, and queries. Plugins are off until you turn them on for a page, each call of a plugin is in a report, and a private page reaches no plugin.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#download">Download</a>
+      <a class="btn" href="https://github.com/beetlebugorg/ztk-outliner/blob/main/docs/guide/getting-started.md">Read the guide</a>
+    </div>
+    <div class="small">Linux, macOS, and Windows. One program, no browser engine, no JavaScript.</div>
+    <div class="shot">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <picture>
+        <source srcset="shots/journals-dark.png" media="(prefers-color-scheme: dark)">
+        <img src="shots/journals-light.png" width="2360" height="1520" alt="The journals in Outliner: two days of notes with tasks, links, tags, and the tasks of today from a query">
+      </picture>
+    </div>
+  </div>
+</div>
+
+<section class="alt" id="security">
+  <div class="wrap">
+    <h2>Notes are private data. The program treats them that way.</h2>
+    <p class="sub">A plugin for a notes app can read each thought you wrote. In Outliner a plugin gets nothing until you say so, and you can see each thing that it did.</p>
+    <div class="grid">
+      <div class="card"><h3>Off by default</h3><p>A plugin runs no code until you turn it on, for one page or for the graph. Off stops it at once and deletes what it had in memory.</p></div>
+      <div class="card"><h3>Only what it asks for</h3><p>The manifest of a plugin lists its grants: read blocks, read whole pages, change blocks, add commands. You read the list first. Each other call is blocked.</p></div>
+      <div class="card"><h3>Private means private</h3><p>A page or a block with <code>private:: true</code> reaches no plugin, with any grant. The same holds for the properties that you list as private.</p></div>
+      <div class="card"><h3>A full activity report</h3><p>Each read, each change, and each blocked call, with the page and the block, live and with a search. A hash chain shows a changed log.</p></div>
+      <div class="card"><h3>What has it seen?</h3><p>One click lists each block that a plugin received, for one plugin or for one page.</p></div>
+      <div class="card"><h3>Nothing leaves in silence</h3><p>A plugin can give data out only as a block that it writes or a message that it shows, and the report has the text. Network and file calls are blocked.</p></div>
+    </div>
+
+    <div class="two" style="margin-top:48px">
+      <div>
+        <h3 style="font-size:24px;margin:0 0 10px">The plugin panel</h3>
+        <ul class="check">
+          <li>Each plugin with its kind: Tcl or WebAssembly.</li>
+          <li>What it asks for, in plain words.</li>
+          <li>Three choices: Off, This page, The whole graph.</li>
+          <li>How it is isolated on this computer.</li>
+          <li>Its calls, its blocked calls, and the pages that it read.</li>
+        </ul>
+      </div>
+      <div class="shot" style="margin:0">
+        <picture>
+          <source srcset="shots/plugins-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="shots/plugins-light.png" width="2360" height="1520" loading="lazy" alt="The plugin panel with three plugins, their grants, their scope, and their activity counts">
+        </picture>
+      </div>
+    </div>
+
+    <div class="two flip" style="margin-top:48px">
+      <div class="shot" style="margin:0">
+        <picture>
+          <source srcset="shots/activity-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="shots/activity-light.png" width="2360" height="1520" loading="lazy" alt="The activity report of a plugin: reads with the result ok and blocked calls in red with their reasons">
+        </picture>
+      </div>
+      <div>
+        <h3 style="font-size:24px;margin:0 0 10px">The activity report</h3>
+        <p style="color:var(--muted)">The test plugin in this image tries to read a page that it is not on, to call a web address, to read a file, and to change a block with no write grant. Each try is blocked and is in the report with its reason.</p>
+        <ul class="check">
+          <li>The time, the plugin, the action, the page, and the block.</li>
+          <li>The text of each change that a plugin wrote.</li>
+          <li>Check the log: each line has the hash of the line before it.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="font-size:24px;margin:56px 0 10px">How a plugin is isolated</h3>
+    <table>
+      <tr><th>Layer</th><th>State</th><th>What it does</th></tr>
+      <tr><td>No JavaScript</td><td>In this version</td><td>A plugin is a Tcl script or a WebAssembly module.</td></tr>
+      <tr><td>Safe interpreter</td><td>In this version</td><td>A Tcl plugin has no file, network, or program command. Its only way to your notes is a request that the app checks and records.</td></tr>
+      <tr><td>WebAssembly engine</td><td>In this version</td><td>A module reaches only its own memory and the checked host functions.</td></tr>
+      <tr><td>Compute limit</td><td>In this version</td><td>A plugin that loops with no end stops with an error in the report.</td></tr>
+      <tr><td>A virtual machine for each plugin</td><td>In progress</td><td>Each plugin in its own guest with its own kernel, and a child process on a computer with no hypervisor. The app keeps the graph. The guest gets only the blocks of its grant.</td></tr>
+      <tr><td>Tasks for a language model in a virtual machine</td><td>In progress</td><td>You write a task and a scope. The app copies only those blocks into a new guest, shows you the list first, and takes back only the result.</td></tr>
+    </table>
+    <p class="note">This page lists a feature as "in this version" only when the released code has it. <a href="https://github.com/beetlebugorg/ztk-outliner/blob/main/docs/guide/security.md">Security</a> has the details and the limits.</p>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>An outliner that keeps plain files</h2>
+    <p class="sub">Outliner opens the folder of a Logseq file graph and writes the same Markdown and Org files. A file that you do not edit keeps each byte.</p>
+    <div class="two">
+      <div>
+        <ul class="check">
+          <li>Blocks: indent, outdent, move, collapse, zoom, select, undo.</li>
+          <li><code>[[Links]]</code>, <code>#tags</code>, aliases, namespaces, linked and unlinked references.</li>
+          <li>Block references and embeds.</li>
+          <li>Journals, templates, tasks, priorities, properties.</li>
+          <li>Simple queries and advanced queries in Datalog.</li>
+          <li>Search, the right sidebar, the graph view.</li>
+          <li>A light and a dark theme.</li>
+          <li>Export as Markdown, text, HTML, OPML, and JSON.</li>
+        </ul>
+      </div>
+      <div class="shot" style="margin:0">
+        <picture>
+          <source srcset="shots/page-dark.png" media="(prefers-color-scheme: dark)">
+          <img src="shots/page-light.png" width="2360" height="1520" loading="lazy" alt="A page with properties, a heading, a code block, a query, an embed, a template, and linked references">
+        </picture>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:40px">
+      <div class="card"><h3>Type <code>/</code> for commands</h3><p>Tasks, dates, links, embeds, queries, code blocks, headings, and templates. Type <code>[[</code> for pages and <code>((</code> to find a block.</p></div>
+      <div class="card"><h3>Keys you know</h3><p>Enter, Tab, Shift+Tab, Alt+Shift+Up. The keys follow Logseq.</p></div>
+      <div class="card"><h3>Plugins in Tcl or WebAssembly</h3><p>Write a plugin in Tcl in ten lines, or build a module from Zig, C, or Rust.</p></div>
+      <div class="card"><h3>Native on each desktop</h3><p>Wayland and X11, AppKit with Metal, Win32 with Direct3D 12, through ztk. About 56 MB, one file.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="speed">
+  <div class="wrap">
+    <h2>Fast with 10,000 pages</h2>
+    <p class="sub">Measured on a graph of 10,730 pages and 42 MB of Markdown, on an Intel Core i7-6700K, with the CPU renderer.</p>
+    <div class="nums">
+      <div class="num"><b>0.6 s</b><span>to open the graph and show the journals</span></div>
+      <div class="num"><b>0.5 ms</b><span>of script for a typed character</span></div>
+      <div class="num"><b>11.5 ms</b><span>for a frame of a scroll, inside 60 frames a second</span></div>
+      <div class="num"><b>43 ms</b><span>for a search of one word in all blocks</span></div>
+      <div class="num"><b>17 ms</b><span>to show a page</span></div>
+      <div class="num"><b>0.13 ms</b><span>for a plugin call with its check and its log entry</span></div>
+    </div>
+    <p class="note">The index of a new graph needs 2 s for 10,730 files and runs in the background. A query on the whole graph needs 3.3 s the first time. <a href="https://github.com/beetlebugorg/ztk-outliner/blob/main/docs/perf.md">Each number and the method</a>.</p>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <h2>Download</h2>
+    <p class="sub">Outliner is a beta. Keep a backup of your graph. No release exists yet: the buttons open the release page, and the build from source works today.</p>
+    <div class="buttons" style="justify-content:flex-start">
+      <a class="btn primary" href="https://github.com/beetlebugorg/ztk-outliner/releases/latest">macOS (universal)</a>
+      <a class="btn primary" href="https://github.com/beetlebugorg/ztk-outliner/releases/latest">Windows (x86_64)</a>
+      <a class="btn primary" href="https://github.com/beetlebugorg/ztk-outliner/releases/latest">Linux (x86_64, arm64)</a>
+      <a class="btn" href="https://github.com/beetlebugorg/ztk-outliner">Source</a>
+    </div>
+<pre><code>git clone https://github.com/beetlebugorg/ztk-outliner
+cd ztk-outliner
+tools/build.sh                      # needs Zig 0.17.0
+dist/outliner ~/Documents/my-graph</code></pre>
+    <p class="small">Each release has a file with the SHA-256 of each download. The notes of a release say if its macOS app is signed and notarized.</p>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>
+    <p>Outliner is a port of <a href="https://github.com/logseq/logseq">Logseq</a> to <a href="https://github.com/beetlebugorg/ztcl">ztcl</a> and <a href="https://github.com/beetlebugorg/ztk">ztk</a>, under the GNU Affero General Public License, version 3. Logseq is Copyright (C) Logseq Inc. and the Logseq contributors. Outliner is not a product of Logseq Inc.</p>
+    <p>"Outliner" is a working name. Contact: <a href="mailto:opensource@beetlebug.org">opensource@beetlebug.org</a>.</p>
+  </footer>
+</div>
+</body>
+</html>
