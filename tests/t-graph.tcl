@@ -105,3 +105,59 @@ check "backlinks from cache" $names {projects projects/outliner tcl}
 ol::graph::scanall
 check "search" [llength [ol::graph::search "mythical"]] 1
 check "search page" [lindex [ol::graph::search "read"] 0] {page {reading list}}
+
+# The parent and the subtree of each block come from the places of the
+# file (FI, FU). After each kind of change they are the ones of a slow
+# walk of the list of the file.
+proc slow_parent {id} {
+    set ids [ol::graph::order [ol::graph::file_of $id]]
+    set i [lsearch -exact $ids $id]
+    set lv [ol::graph::level $id]
+    for {incr i -1} {$i >= 0} {incr i -1} {
+        if {[ol::graph::level [lindex $ids $i]] < $lv} {return [lindex $ids $i]}
+    }
+    return ""
+}
+proc tree_ok {name f} {
+    set bad {}
+    foreach id [ol::graph::order $f] {
+        if {[ol::graph::parent $id] ne [slow_parent $id]} {lappend bad $id}
+        if {![ol::graph::alive $id]} {lappend bad alive:$id}
+        if {[lindex [ol::graph::subtree $id] 0] ne $id} {lappend bad subtree:$id}
+    }
+    check "parents: $name" $bad {}
+}
+set gi [tmpgraph graph-index]
+set lines {}
+for {set i 0} {$i < 60} {incr i} {
+    lappend lines "[string repeat \t [expr {$i % 7}]]- block $i"
+}
+set ch [open [file join $gi pages "Deep tree.md"] w]
+puts $ch [join $lines \n]
+close $ch
+ol::graph::open $gi
+ol::graph::scanall
+set ids [ol::graph::blocks "deep tree"]
+set f [ol::graph::file_of [lindex $ids 0]]
+check "the page has its blocks" [llength $ids] 60
+tree_ok "after the load" $f
+ol::graph::begin; ol::outline::indent [list [lindex $ids 7]]; ol::graph::commit
+tree_ok "after an indent" $f
+ol::graph::begin; ol::outline::outdent [list [lindex $ids 20]]; ol::graph::commit
+tree_ok "after an outdent" $f
+ol::graph::begin; ol::outline::move [list [lindex $ids 30]] 1; ol::graph::commit
+tree_ok "after a move down" $f
+ol::graph::begin; ol::outline::move [list [lindex $ids 31]] -1; ol::graph::commit
+tree_ok "after a move up" $f
+ol::graph::begin; set n [ol::outline::insert [lindex $ids 10] after "new block"]; ol::graph::commit
+tree_ok "after an insert" $f
+check "the new block has the parent of its sibling" [ol::graph::parent $n] [ol::graph::parent [lindex $ids 10]]
+ol::graph::begin; ol::outline::delete [list [lindex $ids 40]]; ol::graph::commit
+tree_ok "after a delete" $f
+check "a deleted block is not alive" [ol::graph::alive [lindex $ids 40]] 0
+ol::graph::begin; ol::outline::move_to [list [lindex $ids 50]] [lindex $ids 2] child; ol::graph::commit
+tree_ok "after a move to another parent" $f
+ol::graph::undo
+tree_ok "after an undo" $f
+ol::graph::redo
+tree_ok "after a redo" $f
