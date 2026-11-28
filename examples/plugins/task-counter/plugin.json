@@ -5,5 +5,5 @@
   "kind": "wasm",
   "main": "plugin.wasm",
   "description": "Counts the open and the done tasks of the page. A WebAssembly module, written in Zig.",
-  "grants": ["read", "commands", "notify"]
+  "grants": ["read", "read-pages", "commands", "notify"]
 }

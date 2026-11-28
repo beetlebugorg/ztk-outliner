@@ -79,3 +79,49 @@ ol::graph::writefile $g/activity.log "[join [lreplace $lines 5 5] \n]\n"
 check "a removed line shows" [ol::plugin::verify] {bad 6}
 ol::graph::writefile $g/activity.log $text
 check "verify again" [lindex [ol::plugin::verify] 0] ok
+# Private pages, blocks, and properties. No plugin sees them.
+set ids [ol::graph::blocks tcl]
+ol::graph::begin
+ol::graph::set_content [lindex $ids 0] "Tcl is a language.\nsalary:: 100\nmood:: fine"
+ol::graph::set_content [lindex $ids 1] "A secret\nprivate:: true"
+ol::graph::new_block [ol::graph::file_of [lindex $ids 1]] 2 2 "A child of the secret"
+ol::graph::set_content [lindex [ol::graph::blocks "reading list"] 0] "private:: true"
+ol::graph::commit
+set ol::plugin::privcfg [list {} {salary}]
+set ol::plugin::privroot $::ol::graph::root
+ol::plugin::set_scope word-count graph
+set ol::plugin::testpage tcl
+check "private blocks withheld" [llength [ol::plugin::page_blocks word-count tcl]] 3
+check "private property removed" [dict get [ol::plugin::block_get word-count [lindex $ids 0]] content] "Tcl is a language.\nmood:: fine"
+check "private property not in the dict" [dict exists [dict get [ol::plugin::block_get word-count [lindex $ids 0]] properties] salary] 0
+check "private block" [catch {ol::plugin::block_get word-count [lindex $ids 1]} e] 1
+check "private block reason" $e "blocked: the block is private"
+check "private page" [catch {ol::plugin::page_read word-count "Reading list"} e] 1
+check "private page reason" $e "blocked: the page is private"
+ok "page text has no secret" [expr {[string first secret [ol::plugin::page_read word-count tcl]] < 0 && [string first salary [ol::plugin::page_read word-count tcl]] < 0}]
+ok "page list has no private page" [expr {"Reading list" ni [ol::plugin::page_list word-count]}]
+# The grant for whole pages.
+dict set ol::plugin::P word-count grants {read commands notify}
+check "no whole page with read alone" [catch {ol::plugin::page_read word-count tcl} e] 1
+check "single block with read" [catch {ol::plugin::block_get word-count [lindex $ids 0]}] 0
+# What a plugin has seen.
+set seen [ol::plugin::seen word-count Tcl]
+ok "seen has the block" [expr {[lsearch -index 2 $seen "Tcl is a language."] >= 0}]
+ok "seen has no secret" [expr {[string first secret $seen] < 0}]
+check "isolation level" [ol::plugin::isolation] sandbox
+# Start time and call cost.
+ol::plugin::set_scope word-count off
+set pt0 [clock microseconds]
+ol::plugin::set_scope word-count graph
+puts "  Tcl plugin start: [expr {([clock microseconds] - $pt0) / 1000.0}] ms"
+dict set ol::plugin::P word-count grants {read read-pages commands notify}
+set pt0 [clock microseconds]
+for {set i 0} {$i < 200} {incr i} {ol::plugin::Invoke word-count bench {outliner page current}}
+puts "  Tcl plugin call (request, check, record, answer): [expr {([clock microseconds] - $pt0) / 200.0}] us"
+ol::plugin::set_scope task-counter off
+set pt0 [clock microseconds]
+ol::plugin::set_scope task-counter graph
+puts "  WebAssembly plugin start: [expr {([clock microseconds] - $pt0) / 1000.0}] ms"
+set pt0 [clock microseconds]
+for {set i 0} {$i < 50} {incr i} {ol::plugin::run_label task-counter "Count the tasks of this page"}
+puts "  WebAssembly command (4 host calls): [expr {([clock microseconds] - $pt0) / 50.0}] us"

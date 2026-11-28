@@ -5,5 +5,5 @@
   "kind": "tcl",
   "main": "main.tcl",
   "description": "Counts the words and the blocks of the page.",
-  "grants": ["read", "commands", "notify"]
+  "grants": ["read", "read-pages", "commands", "notify"]
 }

@@ -66,6 +66,9 @@ foreach theme {light dark} {
     ol::panel::verify
     update
     shot $dir/activity-$theme.png
+    ol::panel::show_seen "" ""
+    update
+    shot $dir/seen-$theme.png
     foreach id {nosy task-counter word-count} {ol::plugin::set_scope $id off}
     ol::app::open {journals}
 }

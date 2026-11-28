@@ -22,10 +22,38 @@ namespace eval ol::plugin {
     variable logfile ""
     variable listeners {}
     variable limit 5000000          ;# the compute units of one call
-    variable grants {read write commands notify network files}
+    variable grants {read read-pages write commands notify network files}
+    variable level ""               ;# the isolation level of this program
+    variable levelnote ""
+    # The script that each plugin runtime starts with. A plugin asks the
+    # host with a yield, and the host answers with a resume. Only data
+    # crosses: the host runs no text of a plugin.
+    variable prelude {
+        namespace eval plug {variable n 0}
+        proc plug::ask {words} {
+            lassign [yield [list req $words]] code val
+            if {$code eq "err"} {return -code error $val}
+            return $val
+        }
+        proc outliner {args} {return [plug::ask $args]}
+        proc plug::start {script} {
+            variable n
+            variable cur ::plug::co[incr n]
+            return [coroutine $cur plug::Body $script]
+        }
+        proc plug::Body {script} {
+            if {[catch {uplevel #0 $script} res]} {return [list fail $res]}
+            return [list done $res]
+        }
+        proc plug::resume {answer} {
+            variable cur
+            return [$cur $answer]
+        }
+    }
     variable words
     array set words {
-        read "Read the pages that it is on"
+        read "Read single blocks of the pages that it is on"
+        read-pages "Read whole pages that it is on"
         write "Change the blocks of the pages that it is on"
         commands "Add commands to the command list and the slash menu"
         notify "Show messages in the status line"
@@ -333,6 +361,100 @@ proc ol::plugin::summary {id} {
     return [dict create calls $calls blocked $blocked read $read written $written]
 }
 
+# ---- Private data --------------------------------------------------------
+#
+# No plugin sees a private page, a private block, or a private property,
+# with any grant and any scope:
+#   - a page with the property private:: true, or a page of the list
+#     :plugins/private-pages of config.edn;
+#   - a block with the property private:: true, and its descendants;
+#   - a property of the list :plugins/private-properties of config.edn.
+
+proc ol::plugin::PrivateConfig {} {
+    variable privcfg
+    variable privroot
+    if {[info exists privcfg] && $privroot eq $::ol::graph::root} {return $privcfg}
+    set raw [ol::graph::config raw]
+    set pages {}
+    foreach x [lindex [ol::edn::get $raw plugins/private-pages {vec {}}] 1] {
+        lappend pages [ol::graph::lc [ol::edn::scalar $x]]
+    }
+    set props {}
+    foreach x [lindex [ol::edn::get $raw plugins/private-properties {vec {}}] 1] {
+        lappend props [string tolower [ol::edn::scalar $x]]
+    }
+    set privroot $::ol::graph::root
+    set privcfg [list $pages $props]
+    return $privcfg
+}
+
+proc ol::plugin::page_private {key} {
+    lassign [PrivateConfig] pages props
+    if {$key in $pages} {return 1}
+    if {![ol::graph::exists $key]} {return 0}
+    set p [ol::query::PageProps $key]
+    return [expr {[dict exists $p private] && [dict get $p private] eq "true"}]
+}
+
+proc ol::plugin::block_private {b} {
+    while {$b ne ""} {
+        set c [ol::graph::content $b]
+        if {[string first private $c] >= 0} {
+            set p [dict get [ol::graph::meta $b] props]
+            if {[dict exists $p private] && [dict get $p private] eq "true"} {return 1}
+        }
+        set b [ol::graph::parent $b]
+    }
+    return 0
+}
+
+# Gives block content with the private properties removed.
+proc ol::plugin::Public {content} {
+    lassign [PrivateConfig] pages props
+    if {![llength $props] || [string first :: $content] < 0} {return $content}
+    set out {}
+    foreach l [split $content \n] {
+        if {[regexp {^\s*([^\s:]+)::} $l -> k] && [string tolower $k] in $props} continue
+        lappend out $l
+    }
+    return [join $out \n]
+}
+
+# Gives what a plugin received: a list of {page text count time}, for the
+# blocks and the pages of each read with the result ok. page is a page
+# name, or "" for each page. id is a plugin, or "" for each plugin.
+proc ol::plugin::seen {id {page ""}} {
+    variable log
+    set d [dict create]
+    foreach e $log {
+        if {$id ne "" && [dict get $e plugin] ne $id} continue
+        if {[dict get $e result] ne "ok" || ![string match "read:*" [dict get $e action]]} continue
+        set target [dict get $e target]
+        set i [string first " \u203A " $target]
+        if {$i >= 0} {
+            set p [string range $target 0 [expr {$i - 1}]]
+            set what [string range $target [expr {$i + 3}] end]
+        } else {
+            set p $target
+            set what "([string range [dict get $e action] 6 end])"
+        }
+        if {$p eq "" || ($page ne "" && ![string equal -nocase $p $page])} continue
+        set k [list [dict get $e plugin] $p $what]
+        if {[dict exists $d $k]} {
+            lassign [dict get $d $k] c t
+            dict set d $k [list [incr c] [dict get $e time]]
+        } else {
+            dict set d $k [list 1 [dict get $e time]]
+        }
+    }
+    set out {}
+    dict for {k v} $d {
+        lassign $k plug p what
+        lappend out [list $plug $p $what [lindex $v 0] [lindex $v 1]]
+    }
+    return [lsort -index 1 [lsort -index 0 $out]]
+}
+
 # ---- Checks --------------------------------------------------------------
 
 proc ol::plugin::Blocked {id action target reason} {
@@ -348,6 +470,9 @@ proc ol::plugin::Check {id grant action target key} {
     }
     if {$key ne "" && ![in_scope $id $key]} {
         Blocked $id $action $target "the plugin is not on for this page"
+    }
+    if {$key ne "" && [page_private $key]} {
+        Blocked $id $action "a private page" "the page is private"
     }
 }
 
@@ -392,7 +517,7 @@ proc ol::plugin::page_list {id} {
     set out {}
     set hidden 0
     foreach key [ol::graph::pages] {
-        if {[in_scope $id $key]} {lappend out [ol::graph::pagename $key]} else {incr hidden}
+        if {[in_scope $id $key] && ![page_private $key]} {lappend out [ol::graph::pagename $key]} else {incr hidden}
     }
     Record $id "read: page list" "" ok "[llength $out] names given, $hidden names withheld"
     return [lsort -dictionary $out]
@@ -400,37 +525,58 @@ proc ol::plugin::page_list {id} {
 
 proc ol::plugin::page_blocks {id name} {
     set key [ol::graph::resolve $name]
-    Check $id read "read: blocks of a page" [ol::graph::pagename $key] $key
+    Check $id read-pages "read: blocks of a page" [ol::graph::pagename $key] $key
     if {![ol::graph::exists $key]} {
         Record $id "read: blocks of a page" $name ok "no such page"
         return {}
     }
-    set ids [ol::graph::blocks $key]
-    Record $id "read: blocks of a page" [ol::graph::pagename $key] ok "[llength $ids] blocks"
+    set ids {}
+    set hidden 0
+    foreach b [ol::graph::blocks $key] {
+        if {[block_private $b]} {incr hidden} else {lappend ids $b}
+    }
+    Record $id "read: blocks of a page" [ol::graph::pagename $key] ok "[llength $ids] block handles given, $hidden private blocks withheld"
     return $ids
 }
 
 proc ol::plugin::page_read {id name} {
     set key [ol::graph::resolve $name]
-    Check $id read "read: page text" [ol::graph::pagename $key] $key
+    Check $id read-pages "read: page text" [ol::graph::pagename $key] $key
     if {![ol::graph::exists $key]} {
         Record $id "read: page text" $name ok "no such page"
         return ""
     }
-    set text [ol::export::page $key md]
-    Record $id "read: page text" [ol::graph::pagename $key] ok "[string length $text] characters"
+    set out {}
+    set hidden 0
+    foreach b [ol::graph::blocks $key] {
+        if {[block_private $b]} {incr hidden; continue}
+        set c [Public [lindex [ol::block::split_hidden [ol::graph::content $b] [ol::graph::format_of $b]] 0]]
+        if {[ol::graph::kind $b] eq "block"} {
+            lappend out [ol::fmt::blocksrc md block [ol::graph::level $b] $c "\t"]
+        } else {
+            lappend out $c ""
+        }
+    }
+    set text "[join $out \n]\n"
+    Record $id "read: page text" [ol::graph::pagename $key] ok "[string length $text] characters, [llength $out] blocks, $hidden private blocks withheld"
     return $text
 }
 
 proc ol::plugin::block_get {id b} {
     set b [Block $id "read: block" $b]
     set key [ol::graph::page_of $b]
+    if {[block_private $b]} {
+        Blocked $id "read: block" "a private block of [ol::graph::pagename $key]" "the block is private"
+    }
     Check $id read "read: block" [Target $b] $key
     set m [ol::graph::meta $b]
-    Record $id "read: block" [Target $b] ok "[string length [ol::graph::content $b]] characters"
-    return [dict create id $b content [ol::graph::content $b] level [ol::graph::level $b] \
+    set content [Public [ol::graph::content $b]]
+    set props [dict get $m props]
+    foreach k [lindex [PrivateConfig] 1] {dict unset props $k}
+    Record $id "read: block" [Target $b] ok "[string length $content] characters"
+    return [dict create id $b content $content level [ol::graph::level $b] \
         page [ol::graph::pagename $key] marker [dict get $m marker] priority [dict get $m priority] \
-        properties [dict get $m props] refs [dict get $m refs] uuid [dict get $m uuid]]
+        properties $props refs [dict get $m refs] uuid [dict get $m uuid]]
 }
 
 proc ol::plugin::block_set {id b content} {
@@ -441,7 +587,7 @@ proc ol::plugin::block_set {id b content} {
     ol::graph::begin
     ol::graph::set_content $b $content
     ol::graph::commit
-    Record $id "write: block" $target ok "new text: [Excerpt $content]"
+    Record $id "write: block" $target ok "The text that it wrote: [string range $content 0 400]"
     return ""
 }
 
@@ -453,7 +599,7 @@ proc ol::plugin::block_insert {id b where content} {
     ol::graph::begin
     set new [ol::outline::insert $b $where $content]
     ol::graph::commit
-    Record $id "write: new block" "[ol::graph::pagename $key] › [Excerpt $content]" ok "$where the block: [Excerpt [ol::graph::content $b]]"
+    Record $id "write: new block" "[ol::graph::pagename $key] › [Excerpt $content]" ok "$where the block: [Excerpt [ol::graph::content $b]]. The text that it wrote: [string range $content 0 400]"
     return $new
 }
 
@@ -471,7 +617,7 @@ proc ol::plugin::page_append {id name content} {
         set new [ol::graph::new_block $f [llength [ol::graph::order $f]] 1 $content]
     }
     ol::graph::commit
-    Record $id "write: new block" "[ol::graph::pagename $key] › [Excerpt $content]" ok "at the end of the page"
+    Record $id "write: new block" "[ol::graph::pagename $key] › [Excerpt $content]" ok "At the end of the page. The text that it wrote: [string range $content 0 400]"
     return $new
 }
 
@@ -495,7 +641,11 @@ proc ol::plugin::query {id text} {
     foreach it [dict get $res items] {
         lassign $it kind v
         if {$kind eq "block"} {
-            if {[in_scope $id [ol::graph::page_of $v]]} {lappend out $v} else {incr hidden}
+            if {[in_scope $id [ol::graph::page_of $v]] && ![page_private [ol::graph::page_of $v]] && ![block_private $v]} {
+                lappend out $v
+            } else {
+                incr hidden
+            }
         }
     }
     Record $id "read: query" $text ok "[llength $out] blocks given, $hidden blocks withheld"
@@ -588,26 +738,94 @@ proc ol::plugin::Api {id args} {
     return -code error "unknown outliner command \"$args\""
 }
 
+# Finds the isolation level that this program can give a plugin.
+#   vm       a guest of ztcl::vm with its own kernel
+#   process  a child process in the sandbox of the system
+#   sandbox  a safe interpreter (Tcl) or the WebAssembly engine, in the
+#            process of the app
+proc ol::plugin::isolation {} {
+    variable level
+    variable levelnote
+    if {$level ne ""} {return $level}
+    set level sandbox
+    set levelnote "This build of ztk gives a plugin no virtual machine and no child process."
+    if {![catch {package require Thread}]} {
+        foreach lv {vm process} {
+            if {![catch {thread::create -isolation $lv {thread::wait}} t]} {
+                catch {thread::release $t}
+                # A thread that can serve calls with no "thread" capability
+                # is needed for a safe driver. See docs/dev/plugins.md.
+                set levelnote "The level $lv exists on this host. This version does not use it yet."
+                break
+            }
+        }
+    }
+    return $level
+}
+
+# Gives the isolation of one plugin as a sentence for the plugin panel.
+proc ol::plugin::isolation_text {id} {
+    variable levelnote
+    isolation
+    if {[dict get [manifest $id] kind] eq "wasm"} {
+        set s "WebAssembly sandbox inside the app. The module has only its own memory."
+    } else {
+        set s "Safe interpreter inside the app. The script has no file, network, or program command."
+    }
+    return "$s $levelnote"
+}
+
 # Loads a plugin: runs its main script or makes its WebAssembly instance.
 proc ol::plugin::load {id} {
     variable RT
     variable P
+    variable prelude
     if {[info exists RT($id,loaded)]} return
     set m [dict get $P $id]
     set main [file join [dict get $m dir] [dict get $m main]]
     set RT($id,loaded) 1
     set RT($id,cmds) {}
     set RT($id,handles) [dict create]
+    set t0 [Micros]
     if {[dict get $m kind] eq "tcl"} {
+        # A new interpreter for each session. It keeps no data after unload.
         set i [interp create -safe]
         set RT($id,interp) $i
-        interp alias $i outliner {} ol::plugin::Api $id
+        interp eval $i $prelude
         set script [ol::graph::readfile $main]
-        Record $id load [dict get $m name] ok "Tcl, [string length $script] characters"
-        Guard $id "load" [list interp eval $i $script]
+        Invoke $id load $script
+        Record $id load [dict get $m name] ok "Tcl, [string length $script] characters, started in [format %.1f [expr {([Micros] - $t0) / 1000.0}]] ms"
     } else {
         LoadWasm $id $main
+        Record $id load [dict get $m name] ok "WebAssembly, started in [format %.1f [expr {([Micros] - $t0) / 1000.0}]] ms"
     }
+}
+
+proc ol::plugin::Micros {} {
+    if {[llength [info commands ::clock]]} {return [clock microseconds]}
+    return 0
+}
+
+# Runs a script in the runtime of a Tcl plugin. The plugin gives each of
+# its requests as data. The host checks, answers, and records each one.
+proc ol::plugin::Invoke {id what script} {
+    variable RT
+    set i $RT($id,interp)
+    set r [Guard $id $what [list interp eval $i [list plug::start $script]]]
+    set n 0
+    while {[lindex $r 0] eq "req"} {
+        if {[incr n] > 100000} {
+            Record $id $what "" "error: too many calls in one run" ""
+            return ""
+        }
+        set code [catch {Api $id {*}[lindex $r 1]} val]
+        set r [Guard $id $what [list interp eval $i [list plug::resume [list [expr {$code ? "err" : "ok"}] $val]]]]
+    }
+    if {[lindex $r 0] eq "fail"} {
+        Record $id $what "" "error: [Excerpt [lindex $r 1]]" ""
+        return ""
+    }
+    return [lindex $r 1]
 }
 
 # Unloads a plugin and removes its commands.
@@ -637,9 +855,7 @@ proc ol::plugin::Guard {id what script} {
         set code [catch {uplevel #0 $script} res opts]
     }
     if {$code == 1} {
-        if {[lindex [dict get $opts -errorcode] 0] ne "OUTLINER"} {
-            Record $id $what "" "error: [Excerpt $res]" ""
-        }
+        Record $id $what "" "error: [Excerpt $res]" ""
         return ""
     }
     return $res
@@ -660,7 +876,7 @@ proc ol::plugin::run {id handle arg} {
     lassign $handle kind what
     Record $id "command: run" [expr {$key eq "" ? "" : [ol::graph::pagename $key]}] ok ""
     if {$kind eq "tcl"} {
-        Guard $id "command: run" [list interp eval $RT($id,interp) [list apply [list {block} $what] $arg]]
+        Invoke $id "command: run" [list apply [list {block} $what] $arg]
     } else {
         Guard $id "command: run" [list ztcl::wasm call $RT($id,wasm) run $what]
     }
@@ -689,7 +905,7 @@ proc ol::plugin::emit {event key} {
         if {[info exists RT($id,on,$event)]} {
             foreach script $RT($id,on,$event) {
                 Record $id "event: $event" [ol::graph::pagename $key] ok ""
-                Guard $id "event: $event" [list interp eval $RT($id,interp) [list apply [list {page} $script] [ol::graph::pagename $key]]]
+                Invoke $id "event: $event" [list apply [list {page} $script] [ol::graph::pagename $key]]
             }
         }
         if {[info exists RT($id,wasm)] && [info exists RT($id,export,on_$event)]} {
@@ -725,7 +941,6 @@ proc ol::plugin::LoadWasm {id main} {
             lappend imports $name [list ol::plugin::W_unknown $id $name]
         }
     }
-    Record $id load [dict get [manifest $id] name] ok "WebAssembly, [string length $bytes] bytes"
     set w [ztcl::wasm instantiate $mod -imports [list outliner $imports]]
     set RT($id,wasm) $w
     foreach {name kind type} [ztcl::wasm exports $mod] {

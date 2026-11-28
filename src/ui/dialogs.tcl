@@ -9,6 +9,7 @@ namespace eval ol::panel {
     variable n 0
     variable filter ""
     variable plugin ""       ;# the plugin of the activity report, or "" for all
+    variable seenpage ""     ;# the page of the seen list, or "" for all
     variable verified ""
     variable timer ""
 }
@@ -30,7 +31,7 @@ proc ol::panel::open {what} {
     pack forget $::ol::app::main
     pack $w -side left -fill both -expand 1
     .main.body.sb configure -command [list $w yview]
-    wm title . "[expr {$what eq "plugins" ? "Plugins" : "Activity report"}] - Outliner"
+    wm title . "[dict get {plugins Plugins activity {Activity report} seen {What plugins have seen}} $what] - Outliner"
     render
     $w yview moveto 0
 }
@@ -115,7 +116,11 @@ proc ol::panel::render {} {
     foreach child [winfo children $w] {destroy $child}
     $w delete 1.0 end
     Tags
-    if {$kind eq "plugins"} {Plugins} else {Activity}
+    switch -- $kind {
+        plugins {Plugins}
+        seen {Seen}
+        default {Activity}
+    }
     $w yview moveto $y
 }
 
@@ -127,9 +132,12 @@ proc ol::panel::Pill {text on action} {
 proc ol::panel::Plugins {} {
     set key [ol::app::current_page]
     Add "Plugins\n" h1
+    Add "Your notes stay yours. " b
     Add "A plugin is off until you turn it on for a page or for the graph. " dim
     Add "A plugin has only what its list below says. Each call of a plugin is in the " dim
     Add "activity report" link {ol::panel::show_activity ""}
+    Add ". No plugin sees a page or a block with the property " dim
+    Add "private:: true" mono
     Add ".\n" dim
     set ids [ol::plugin::ids]
     if {![llength $ids]} {
@@ -147,6 +155,8 @@ proc ol::panel::Plugins {} {
         if {$mode ne "off"} {Add "   on" {h2 good small}}
         Add "\n" h2
         if {[dict get $m description] ne ""} {Add "[dict get $m description]\n" in}
+        Add "Isolation:  " {in dim}
+        Add "[ol::plugin::isolation_text $id]\n" {in small}
         Add "It asks to:\n" {in dim}
         set grants [ol::plugin::grant_text $id]
         if {![llength $grants]} {Add "•  Nothing\n" in}
@@ -179,6 +189,8 @@ proc ol::panel::Plugins {} {
         set nw [dict size [dict get $sum written]]
         Add ".  It read $nr [expr {$nr == 1 ? "page" : "pages"}] and changed $nw.   " in
         Add "Show its activity" {in link} [list ol::panel::show_activity $id]
+        Add "     " in
+        Add "What it has seen" {in link} [list ol::panel::show_seen $id ""]
         Add "\n" in
         if {$nr || $nw} {
             Add "Read:  " {in dim}
@@ -216,6 +228,59 @@ proc ol::panel::all_off {} {
 proc ol::panel::show_activity {id} {
     variable plugin $id
     open activity
+}
+
+proc ol::panel::show_seen {id page} {
+    variable plugin $id
+    variable seenpage $page
+    open seen
+}
+
+# The list of each block and page that a plugin received.
+proc ol::panel::Seen {} {
+    variable plugin
+    variable seenpage
+    Add "What plugins have seen\n" h1
+    Add "Each block and each page that a plugin received, from the activity log. A blocked call gave the plugin no data, so it is not here. " dim
+    Add "Plugins" link {ol::panel::open plugins}
+    Add "\n" dim
+    Add "Plugin:  " dim
+    Pill "All" [expr {$plugin eq ""}] [list ol::panel::show_seen "" $seenpage]
+    foreach id [ol::plugin::ids] {
+        Pill [dict get [ol::plugin::manifest $id] name] [expr {$plugin eq $id}] [list ol::panel::show_seen $id $seenpage]
+    }
+    Add "\n"
+    Add "Page:  " dim
+    Pill "All pages" [expr {$seenpage eq ""}] [list ol::panel::show_seen $plugin ""]
+    set key [ol::app::current_page]
+    if {$key ne ""} {
+        set name [ol::graph::pagename $key]
+        Pill $name [expr {$seenpage eq $name}] [list ol::panel::show_seen $plugin $name]
+    }
+    Add "\n"
+    set rows [ol::plugin::seen $plugin $seenpage]
+    if {![llength $rows]} {
+        Add "\nNo plugin received data here.\n" good
+        return
+    }
+    set lastplug ""
+    set lastpage ""
+    foreach r $rows {
+        lassign $r plug page what count time
+        if {$plug ne $lastplug} {
+            set name $plug
+            if {$plug in [ol::plugin::ids]} {set name [dict get [ol::plugin::manifest $plug] name]}
+            Add "$name\n" h2
+            set lastplug $plug
+            set lastpage ""
+        }
+        if {$page ne $lastpage} {
+            Add "$page\n" {in b}
+            set lastpage $page
+        }
+        Add "\u2022  $what" in
+        Add "    [expr {$count == 1 ? "1 time" : "$count times"}], last at [Time $time]\n" {in dim small}
+    }
 }
 
 proc ol::panel::Time {ms} {

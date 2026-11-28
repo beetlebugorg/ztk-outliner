@@ -1,2 +1,2 @@
 {"id": "nosy", "name": "Nosy", "version": "0.1", "kind": "tcl", "main": "main.tcl",
- "description": "A test plugin that tries what it must not do.", "grants": ["read", "commands"]}
+ "description": "A test plugin that tries what it must not do.", "grants": ["read", "read-pages", "commands"]}
