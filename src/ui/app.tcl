@@ -513,6 +513,18 @@ proc ol::app::builtin_commands {} {
         "Go forward" {ol::app::forward}
         "Read the files again" {ol::graph::refresh}
         "Search" {ol::app::search_open}
+        "Open the graph of this page" {ol::graphview::open [ol::app::current_page]}
+        "Export this page: Markdown" {ol::app::export_page md .md}
+        "Export this page: plain text" {ol::app::export_page text .txt}
+        "Export this page: HTML" {ol::app::export_page html .html}
+        "Export this page: OPML" {ol::app::export_page opml .opml}
+        "Export this page: JSON" {ol::app::export_page json .json}
+        "Export the graph: HTML pages" {ol::app::export_graph html}
+        "Export the graph: Markdown pages" {ol::app::export_graph md}
+        "Export the graph: JSON" {ol::app::export_graph json}
+        "Undo" {ol::edit::undo $::ol::app::main}
+        "Redo" {ol::edit::redo $::ol::app::main}
+        "Quit" {ol::app::quit}
     } {
         add_command $label $script
     }
@@ -566,4 +578,30 @@ proc ol::app::delete_block {t id} {
     ol::graph::begin
     ol::outline::delete [list $id]
     ol::graph::commit
+}
+
+# ---- Export --------------------------------------------------------------
+
+proc ol::app::export_page {format ext} {
+    variable status
+    set key [current_page]
+    if {$key eq ""} {
+        set status "Open a page first."
+        return
+    }
+    foreach t [ol::view::all] {ol::edit::stop $t}
+    set name [string map {/ _} [ol::graph::pagename $key]]
+    set f [tk_getSaveFile -title "Export the page" -initialfile $name$ext]
+    if {$f eq ""} return
+    ol::graph::writefile $f [ol::export::page $key $format]
+    set status "Exported to $f"
+}
+
+proc ol::app::export_graph {format} {
+    variable status
+    foreach t [ol::view::all] {ol::edit::stop $t}
+    set dir [tk_chooseDirectory -title "Export the graph to a folder"]
+    if {$dir eq ""} return
+    set n [ol::export::graph $dir $format]
+    set status "Exported $n files to $dir"
 }
