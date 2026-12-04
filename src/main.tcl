@@ -15,7 +15,8 @@ namespace eval ol {
 
 # The web build has each file in one script, so it loads no file here.
 if {!$ol::web} {foreach f {lib/fmt lib/block lib/date lib/edn lib/graph lib/outline lib/query lib/datalog
-    lib/export lib/sha256 lib/db lib/plugin lib/task ui/theme ui/view ui/edit ui/popup ui/app ui/graphview ui/dialogs} {
+    lib/export lib/sha256 lib/db lib/plugin lib/task lib/graphdir ui/theme ui/view ui/edit ui/popup ui/app ui/graphview
+    ui/dialogs ui/pick} {
     set p [file join $ol::dir $f.tcl]
     if {[file exists $p]} {source $p}
 }}
@@ -65,6 +66,25 @@ proc ol::setting {key {default ""}} {
     return $default
 }
 
+# Gives the graph folder for the path PATH of the user (see
+# lib/graphdir.tcl). A graph folder opens as it is. A path inside a graph,
+# and a folder with one graph below it, open that graph, with a line on
+# the error output. For each other path the error output gets the reason
+# and the graphs of this machine, and the screen of ui/pick.tcl asks.
+# With BATCH (a run of a test script) the program ends with the exit
+# code 2 where it would ask.
+proc ol::pick_graph {path batch} {
+    set res [ol::graphdir::resolve $path]
+    set kind [dict get $res kind]
+    if {$kind eq "graph"} {return [dict get $res root]}
+    puts stderr [ol::graphdir::explain $res]
+    if {$kind in {inside one}} {return [dict get $res root]}
+    if {$batch} {exit 2}
+    set graph [ol::graphdir::ask $res]
+    if {$graph eq ""} {exit 0}
+    return $graph
+}
+
 proc ol::main {argv} {
     set graph ""
     set theme ""
@@ -81,10 +101,7 @@ proc ol::main {argv} {
     }
     settings_load
     if {$graph eq ""} {set graph [setting graph]}
-    if {$graph eq "" || ![file isdirectory $graph]} {
-        set graph [tk_chooseDirectory -title "Open a graph folder"]
-        if {$graph eq ""} {exit 0}
-    }
+    set graph [pick_graph $graph [expr {$run ne ""}]]
     if {$theme eq ""} {set theme [setting theme light]}
     set ol::theme::name $theme
     ztk::style add [ol::theme::css]
