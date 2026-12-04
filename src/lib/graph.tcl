@@ -36,11 +36,15 @@ namespace eval ol::graph {
 proc ol::graph::Reset {} {
     variable ppos 0
     variable tpos 0
-    foreach a {BC BL BK BS BF BX FL FM FP FS FE PN PF PJ IR RB UF TX AL UB IU IA IT IM} {
+    foreach a {BC BL BK BS BF BX FL FM FP FS FE PN PF PJ IR RB UF TX AL UB IU IA IT IM FI FU} {
         variable $a
         array unset $a
         array set $a {}
     }
+    # The places of FI and FU follow the list of each file and the level
+    # of each block.
+    trace add variable FL {write unset} ol::graph::ListChanged
+    trace add variable BL write ol::graph::LevelChanged
     variable nextid 0
     variable pending {}
     variable textpending {}
@@ -634,7 +638,57 @@ proc ol::graph::page_of {id} {variable BF; variable FP; return $FP($BF($id))}
 proc ol::graph::format_of {id} {variable BF; variable FM; return [dict get $FM($BF($id)) format]}
 proc ol::graph::alive {id} {
     variable BF; variable FL
-    return [expr {[info exists BF($id)] && [lsearch -exact $FL($BF($id)) $id] >= 0}]
+    return [expr {[info exists BF($id)] && [Pos $BF($id) $id] >= 0}]
+}
+
+# Gives the place of block ID in the list of file F, or -1. The places and
+# the parents of the blocks of a file are in FI and FU, made in one pass
+# at the first question and dropped at each change of the list of the
+# file (a trace on FL). With a search of the list in each call, `parent`
+# of each block of a page of 20,000 blocks took minutes.
+proc ol::graph::Pos {f id} {
+    variable FI
+    if {![info exists FI($f)]} {IndexFile $f}
+    if {[dict exists $FI($f) $id]} {return [dict get $FI($f) $id]}
+    return -1
+}
+
+proc ol::graph::IndexFile {f} {
+    variable FL; variable BL; variable FI; variable FU
+    set pos [dict create]
+    set up [dict create]
+    # The stack has the last block of each level above the current one.
+    set stack {}
+    set i 0
+    foreach id $FL($f) {
+        dict set pos $id $i
+        set lv $BL($id)
+        while {[llength $stack] && $BL([lindex $stack end]) >= $lv} {
+            set stack [lrange $stack 0 end-1]
+        }
+        dict set up $id [lindex $stack end]
+        lappend stack $id
+        incr i
+    }
+    set FI($f) $pos
+    set FU($f) $up
+}
+
+# Drops the places of the file of a block when its level changes.
+proc ol::graph::LevelChanged {name id op} {
+    variable BF; variable FI; variable FU
+    if {[info exists BF($id)]} {unset -nocomplain FI($BF($id)) FU($BF($id))}
+}
+
+# Drops the places of a file when its list changes.
+proc ol::graph::ListChanged {name f op} {
+    variable FI; variable FU
+    if {$f eq ""} {
+        array unset FI
+        array unset FU
+    } else {
+        unset -nocomplain FI($f) FU($f)
+    }
 }
 
 # Gives the analysis of a block (see ol::block::analyze).
@@ -650,7 +704,7 @@ proc ol::graph::meta {id} {
 proc ol::graph::subtree {id} {
     variable BF; variable FL; variable BL
     set ids $FL($BF($id))
-    set i [lsearch -exact $ids $id]
+    set i [Pos $BF($id) $id]
     set out [list $id]
     set lv $BL($id)
     foreach x [lrange $ids [expr {$i + 1}] end] {
@@ -662,14 +716,10 @@ proc ol::graph::subtree {id} {
 
 # Gives the parent of a block, or "".
 proc ol::graph::parent {id} {
-    variable BF; variable FL; variable BL
-    set ids $FL($BF($id))
-    set i [lsearch -exact $ids $id]
-    set lv $BL($id)
-    for {incr i -1} {$i >= 0} {incr i -1} {
-        set x [lindex $ids $i]
-        if {$BL($x) < $lv} {return $x}
-    }
+    variable BF; variable FI; variable FU
+    set f $BF($id)
+    if {![info exists FI($f)]} {IndexFile $f}
+    if {[dict exists $FU($f) $id]} {return [dict get $FU($f) $id]}
     return ""
 }
 
@@ -849,7 +899,7 @@ proc ol::graph::remove_blocks {ids} {
     foreach id $ids {
         set f $BF($id)
         Touch $f
-        set i [lsearch -exact $FL($f) $id]
+        set i [Pos $f $id]
         if {$i >= 0} {set FL($f) [lreplace $FL($f) $i $i]}
     }
 }
