@@ -109,6 +109,73 @@ proc ol::app::build {} {
     bind . <Control-bracketright> {ol::app::forward; break}
     wm protocol . WM_DELETE_WINDOW ol::app::quit
     side_fill
+    if {[touch]} touch_setup
+}
+
+# ---- A touch screen ------------------------------------------------------
+
+# Gives 1 on a phone or a tablet. A ztk with no `tk touchscreen` gives 0.
+proc ol::app::touch {} {
+    expr {![catch {tk touchscreen} t] && $t}
+}
+
+# On a phone or a tablet: the window stays inside the insets of the
+# screen, and a narrow window starts with no left sidebar.
+proc ol::app::touch_setup {} {
+    variable leftshown
+    bind . <<Insets>> ol::app::Insets
+    update idletasks
+    variable main
+    catch {.main.bar.search configure -placeholder "Search"}
+    # The soft keyboard has no Tab key and no Escape key, so a row of
+    # buttons over it indents, outdents, and ends the edit.
+    frame .main.keys
+    ztk::class .main.keys add bar
+    foreach {name text cmd} {
+        out "Outdent" {ol::edit::key_tab $::ol::app::main -1}
+        in "Indent" {ol::edit::key_tab $::ol::app::main 1}
+        done "Done" {ol::edit::key_escape $::ol::app::main; focus .}
+    } {
+        ttk::button .main.keys.$name -text $text -takefocus 0 -command $cmd
+        pack .main.keys.$name -side [expr {$name eq "done" ? "right" : "left"}] -padx 4 -pady 4
+    }
+    if {[winfo width .] < 700} {
+        # A phone: a narrow margin, a short search field, and no left
+        # sidebar at the start.
+        if {$leftshown} {toggle_left}
+        $main configure -padx 8
+        .main.bar.search configure -width 6
+        pack configure .main.bar.search -fill x -expand 1 -padx 8
+    }
+    Insets
+}
+
+# Puts the top and bottom insets on each part of the window, the left
+# inset on the leftmost part, and the right inset on the rightmost part.
+proc ol::app::Insets {} {
+    if {![touch]} return
+    set i [tk insets .]
+    set top [dict get $i top]
+    set bottom [expr {max([dict get $i bottom], [dict get $i keyboard])}]
+    if {[dict get $i keyboard] > 0} {
+        pack .main.keys -side bottom -fill x -before .main.status
+    } else {
+        pack forget .main.keys
+    }
+    set left ""
+    set right .main
+    foreach w [pack slaves .] {
+        pack configure $w -pady [list $top $bottom] -padx 0
+        set side [dict get [pack info $w] -side]
+        if {$side eq "left" && $left eq ""} {set left $w}
+        if {$side eq "right" && $right eq ".main"} {set right $w}
+    }
+    pack configure $left -padx [list [dict get $i left] 0]
+    if {$right eq $left} {
+        pack configure $left -padx [list [dict get $i left] [dict get $i right]]
+    } else {
+        pack configure $right -padx [list 0 [dict get $i right]]
+    }
 }
 
 proc ol::app::Tool {w text cmd tip} {
@@ -169,6 +236,7 @@ proc ol::app::toggle_left {} {
         pack .sep1 -side left -fill y -before .main
     }
     set leftshown [expr {!$leftshown}]
+    Insets
 }
 
 # ---- Navigation ----------------------------------------------------------
@@ -206,7 +274,9 @@ proc ol::app::Show {spec} {
         wm title . "Outliner"
     }
     plugin_label
-    focus $main
+    # On a touch screen the focus on the view opens the soft keyboard, so
+    # the view gets the focus from a tap.
+    if {![touch]} {focus $main}
 }
 
 # Sets the text of the plugin button: the count of plugins on for the page.
@@ -277,6 +347,7 @@ proc ol::app::toggle_right {} {
         pack .sep2 -side right -fill y -before .main
     }
     set rightshown [expr {!$rightshown}]
+    Insets
 }
 
 proc ol::app::sidebar_add {spec} {
