@@ -145,27 +145,31 @@ def convert(md, page):
 
 
 STYLE = """
-:root { --bg:#fff; --bg2:#f5f7fa; --fg:#17202b; --muted:#5b6776; --line:#e2e7ee; --accent:#1f6feb; }
-@media (prefers-color-scheme: dark) { :root { --bg:#12151a; --bg2:#181c23; --fg:#e3e8ee; --muted:#98a4b3; --line:#2a313b; --accent:#5a9bff; } }
-* { box-sizing: border-box; }
-body { margin:0; font:16.5px/1.65 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg); }
+body { margin:0; font:16.5px/1.65 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
-header { display:flex; align-items:center; gap:10px; padding:12px 24px; border-bottom:1px solid var(--line); }
-header img { width:26px; height:26px; border-radius:6px; } header b { font-size:17px; color:var(--fg); }
-header nav { margin-left:auto; display:flex; gap:18px; font-size:14.5px; }
 .page { display:flex; max-width:1180px; margin:0 auto; }
 aside { width:230px; flex:none; padding:24px 12px 24px 24px; font-size:14.5px; }
-aside h4 { margin:16px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-aside a { display:block; padding:3px 8px; border-radius:6px; color:var(--fg); } aside a.here { background:var(--bg2); font-weight:600; }
+aside h4 { margin:16px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-3); }
+aside a { display:block; padding:3px 8px; border-radius:6px; color:var(--text); } aside a.here { background:var(--bg-soft); font-weight:600; }
 main { flex:1; min-width:0; padding:24px 32px 80px; max-width:860px; }
 h1 { font-size:34px; line-height:1.2; margin:8px 0 16px; } h2 { font-size:24px; margin:36px 0 10px; } h3 { font-size:19px; margin:26px 0 8px; }
 img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; }
-code { font:14px/1.5 ui-monospace, "JetBrains Mono", Menlo, monospace; background:var(--bg2); border:1px solid var(--line); border-radius:5px; padding:1px 5px; }
-pre { background:var(--bg2); border:1px solid var(--line); border-radius:10px; padding:14px; overflow:auto; } pre code { border:none; background:none; padding:0; }
-table { border-collapse:collapse; width:100%; font-size:15px; display:block; overflow-x:auto; } th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; } th { color:var(--muted); }
-.note { border-left:3px solid var(--accent); padding:6px 14px; background:var(--bg2); border-radius:0 8px 8px 0; margin:14px 0; }
+code { font:14px/1.5 ui-monospace, "JetBrains Mono", Menlo, monospace; background:var(--bg-soft); border:1px solid var(--line); border-radius:5px; padding:1px 5px; }
+pre { background:var(--bg-soft); border:1px solid var(--line); border-radius:10px; padding:14px; overflow:auto; } pre code { border:none; background:none; padding:0; }
+table { border-collapse:collapse; width:100%; font-size:15px; display:block; overflow-x:auto; } th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; } th { color:var(--text-3); }
+.note { border-left:3px solid var(--accent); padding:6px 14px; background:var(--bg-soft); border-radius:0 8px 8px 0; margin:14px 0; }
 @media (max-width: 820px) { .page { display:block; } aside { width:auto; } main { padding:16px; } }
 """
+
+
+def header(base):
+    """The header of the beetlebug site kit (tools/kit-header.html), the same as the one of docs/site/index.html."""
+    links = ('<a class="bb-keep" href="%s/index.html" aria-current="page">Docs</a><a href="%s/../app/">Try it</a>'
+             '<a href="%s/../#download">Download</a><a href="https://github.com/beetlebugorg/ztk-outliner">Source</a>') % (base, base, base)
+    kit = open(os.path.join(ROOT, "tools", "kit-header.html"), encoding="utf-8").read()
+    for key, value in [("HERE_URL", base + "/../"), ("GLYPH", "ol"), ("HERE_NAME", "Outliner"), ("LINKS", links), ("SIBS", "")]:
+        kit = kit.replace("{{%s}}" % key, value)
+    return kit.rstrip("\n")
 
 
 def page_html(title, body, page):
@@ -179,11 +183,13 @@ def page_html(title, body, page):
             nav.append('<a%s href="%s">%s</a>' % (cls, posixpath.join(base, out_name(path)), name))
     return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>%s - Outliner</title><link rel="icon" href="%s/../icon.png"><style>%s</style></head>
-<body><header><a href="%s/../"><img src="%s/../icon.png" alt=""></a><a href="%s/../"><b>Outliner</b></a>
-<nav><a href="%s/index.html">Docs</a><a href="%s/../app/">Try it</a><a href="https://github.com/beetlebugorg/ztk-outliner">Source</a></nav></header>
+<title>%s - Outliner</title><link rel="icon" href="%s/../icon.png">
+<script>try{var t=localStorage.getItem("beetlebug-theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="%s/../kit/bb.css"><link rel="stylesheet" href="%s/../colors.css">
+<script src="%s/../kit/bb.js" defer></script><style>%s</style></head>
+<body>%s
 <div class="page"><aside>%s</aside><main>%s</main></div></body></html>
-""" % (html.escape(title), base, STYLE, base, base, base, base, base, "\n".join(nav), body)
+""" % (html.escape(title), base, base, base, base, STYLE, header(base), "\n".join(nav), body)
 
 
 def main():

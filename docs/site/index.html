@@ -19,90 +19,105 @@
 <meta name="twitter:title" content="Outliner: private notes in plain files">
 <meta name="twitter:description" content="A native outliner for Markdown and Org notes. Plugins are off by default, and each call of a plugin is in a report.">
 <meta name="twitter:image" content="https://beetlebug.org/ztk-outliner/og.png">
+<script>try{var t=localStorage.getItem("beetlebug-theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="kit/bb.css">
+<link rel="stylesheet" href="colors.css">
+<script src="kit/bb.js" defer></script>
 <style>
-:root {
-  --bg: #ffffff; --bg2: #f5f7fa; --fg: #17202b; --muted: #5b6776; --line: #e2e7ee;
-  --accent: #1f6feb; --accent-fg: #ffffff; --good: #1a7f4b; --bad: #c93636; --card: #ffffff;
-  --shadow: 0 18px 50px rgba(20, 40, 80, 0.16);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12151a; --bg2: #181c23; --fg: #e3e8ee; --muted: #98a4b3; --line: #2a313b;
-    --accent: #5a9bff; --accent-fg: #0b1220; --good: #4cc38a; --bad: #ff7b7b; --card: #1b2028;
-    --shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
-  }
-}
-* { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; font: 17px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+body { margin: 0; font: 17px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-header.top { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
-header.top img { width: 34px; height: 34px; border-radius: 8px; }
-header.top .name { font-weight: 700; font-size: 19px; }
-header.top nav { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
-header.top nav a { color: var(--muted); }
 .hero { padding: 56px 0 28px; text-align: center; }
-.badge { display: inline-block; font-size: 13px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); margin-bottom: 22px; }
+.badge { display: inline-block; font-size: 13px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-3); margin-bottom: 22px; }
 h1 { font-size: clamp(36px, 6vw, 62px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -0.02em; }
 h1 em { font-style: normal; color: var(--accent); }
-.lead { font-size: 20px; color: var(--muted); max-width: 760px; margin: 0 auto 30px; }
+.lead { font-size: 20px; color: var(--text-3); max-width: 760px; margin: 0 auto 30px; }
 .buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
-.btn { display: inline-block; padding: 12px 22px; border-radius: 10px; font-weight: 600; border: 1px solid var(--line); color: var(--fg); background: var(--card); }
-.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn { display: inline-block; padding: 12px 22px; border-radius: 10px; font-weight: 600; border: 1px solid var(--line); color: var(--text); background: var(--surface); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .btn:hover { text-decoration: none; filter: brightness(1.06); }
-.small { font-size: 14px; color: var(--muted); }
-.shot { margin: 36px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--card); }
+.small { font-size: 14px; color: var(--text-3); }
+.shot { margin: 36px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--surface); }
 .shot img { display: block; width: 100%; height: auto; }
-.shot .bar { display: flex; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--bg2); }
+.shot .bar { display: flex; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--bg-soft); }
 .shot .bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
 section { padding: 72px 0; }
-section.alt { background: var(--bg2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+section.alt { background: var(--bg-soft); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 h2 { font-size: clamp(27px, 3.6vw, 38px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.01em; }
-.sub { color: var(--muted); max-width: 720px; margin: 0 0 34px; font-size: 18px; }
+.sub { color: var(--text-3); max-width: 720px; margin: 0 0 34px; font-size: 18px; }
 .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
 .card h3 { margin: 0 0 6px; font-size: 18px; }
-.card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+.card p { margin: 0; color: var(--text-3); font-size: 15.5px; }
 .two { display: grid; gap: 34px; grid-template-columns: 1fr 1.25fr; align-items: center; }
 .two.flip { grid-template-columns: 1.25fr 1fr; }
-@media (max-width: 860px) { .two, .two.flip { grid-template-columns: 1fr; } header.top nav { display: none; } }
-ul.check { list-style: none; padding: 0; margin: 0; }
+@media (max-width: 860px) { .two, .two.flip { grid-template-columns: 1fr; } ul.check { list-style: none; padding: 0; margin: 0; }
 ul.check li { padding: 7px 0 7px 30px; position: relative; }
 ul.check li::before { content: "✓"; position: absolute; left: 4px; color: var(--good); font-weight: 700; }
-ul.check li.next::before { content: "→"; color: var(--muted); }
-ul.check li.next { color: var(--muted); }
+ul.check li.next::before { content: "→"; color: var(--text-3); }
+ul.check li.next { color: var(--text-3); }
 .nums { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-.num { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.num { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
 .num b { display: block; font-size: 34px; letter-spacing: -0.02em; }
-.num span { color: var(--muted); font-size: 15px; }
+.num span { color: var(--text-3); font-size: 15px; }
 table { border-collapse: collapse; width: 100%; font-size: 15.5px; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
-th { color: var(--muted); font-weight: 600; }
-code { font: 14px/1.5 ui-monospace, "JetBrains Mono", Menlo, monospace; background: var(--bg2); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); }
-pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow: auto; }
+th { color: var(--text-3); font-weight: 600; }
+code { font: 14px/1.5 ui-monospace, "JetBrains Mono", Menlo, monospace; background: var(--bg-soft); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); }
+pre { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px; padding: 16px; overflow: auto; }
 pre code { background: none; border: none; padding: 0; }
-.note { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; color: var(--muted); margin-top: 26px; }
-footer { padding: 40px 0 60px; color: var(--muted); font-size: 14.5px; }
+.note { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; color: var(--text-3); margin-top: 26px; }
+footer { padding: 40px 0 60px; color: var(--text-3); font-size: 14.5px; }
 footer p { margin: 6px 0; }
 </style>
 </head>
 <body>
+<header class="bb-top"><div class="bb-wrap">
+  <details class="bb-switch">
+    <summary aria-label="beetlebug projects"><svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg><span>beetlebug</span><span class="bb-caret">▾</span></summary>
+    <div class="bb-menu" role="menu">
+      <a class="bb-home" href="https://beetlebug.org/"><span class="bb-glyph"><svg width="16" height="16" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6.5 8.5 3.5M21 6.5l2.5-3"/><circle cx="16" cy="9" r="4"/><path d="M16 13c-5.5 0-8.5 4-8.5 8.5S11 29 16 29s8.5-3 8.5-7.5S21.5 13 16 13Z"/><path d="M16 13v16"/><path d="M7.5 18 4 16.5M7.6 23.5 4 25M24.5 18l3.5-1.5M24.4 23.5 28 25"/></svg></span><span class="bb-name">beetlebug.org</span><small>All projects and builds</small></a>
+      <p>Toolkit</p>
+      <a href="https://beetlebug.org/ztcl/"><span class="bb-glyph">tcl</span><span class="bb-name">ztcl</span><small>Tcl in Zig</small></a>
+      <a href="https://beetlebug.org/ztk/"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a>
+      <a href="https://beetlebug.org/flight-manual/"><span class="bb-glyph">fm</span><span class="bb-name">Flight Manual</span><small>Docs sites in ztcl</small></a>
+      <a href="https://beetlebug.org/hangar-floor/"><span class="bb-glyph">hf</span><span class="bb-name">Hangar Floor</span><small>Projects run by AI</small></a>
+      <a href="https://beetlebug.org/jcode/"><span class="bb-glyph">jc</span><span class="bb-name">jcode</span><small>Coding agents in a sandbox</small></a>
+      <a href="https://beetlebug.org/tk/"><span class="bb-glyph">wl</span><span class="bb-name">Tk on Wayland</span><small>Tk, step by step</small></a>
+      <p>Apps and games</p>
+      <a href="https://beetlebug.org/lamplighter/"><span class="bb-glyph">ll</span><span class="bb-name">Lamplighter</span><small>A platform game in ztk</small></a>
+      <a href="https://beetlebug.org/dark-alley/"><span class="bb-glyph">da</span><span class="bb-name">Dark Alley</span><small>A system monitor in ztk</small></a>
+      <a href="https://beetlebug.org/ztk-outliner/" aria-current="page"><span class="bb-glyph">ol</span><span class="bb-name">Outliner</span><small>Notes in plain files</small></a>
+      <p>Desktop</p>
+      <a href="https://beetlebug.org/boxedin/"><span class="bb-glyph">bx</span><span class="bb-name">BoxedIn</span><small>Tiling for macOS</small></a>
+      <p>Printing</p>
+      <a href="https://zslice.beetlebug.org/docs.html"><span class="bb-glyph">zs</span><span class="bb-name">zslice</span><small>FDM slicer in Zig</small></a>
+      <a href="https://beetlebug.org/printdeck/"><span class="bb-glyph">pd</span><span class="bb-name">printdeck</span><small>Klipper touch deck</small></a>
+      <a href="https://printdeck.beetlebug.org/"><span class="bb-glyph">pc</span><span class="bb-name">printdeck cloud</span><small>Prints from anywhere</small></a>
+      <a href="https://beetlebug.org/tolerance/"><span class="bb-glyph">tl</span><span class="bb-name">tolerance</span><small>Prints that fit</small></a>
+      <a href="https://beetlebug.org/espresso-cup-holder/"><span class="bb-glyph">ec</span><span class="bb-name">Espresso cup holder</span><small>A stand for a glass cup</small></a>
+      <p>Hardware</p>
+      <a href="https://beetlebug.org/bittlex/"><span class="bb-glyph">bt</span><span class="bb-name">Bittle X pod</span><small>Parts for the robot dog</small></a>
+      <a href="https://beetlebug.org/mini/"><span class="bb-glyph">bm</span><span class="bb-name">Bluespeaker Mini</span><small>A printed desk speaker</small></a>
+      <p>Marine</p>
+      <a href="https://beetlebug.org/lookout-marine/"><span class="bb-glyph">lm</span><span class="bb-name">lookout marine</span><small>ENC chartplotter</small></a>
+      <a href="https://beetlebug.org/chartplotter/"><span class="bb-glyph">cp</span><span class="bb-name">chartplotter</span><small>Chart plotter in Go</small></a>
+      <a href="https://beetlebug.org/tile57/"><span class="bb-glyph">57</span><span class="bb-name">tile57</span><small>Chart engine</small></a>
+      <a href="https://beetlebug.org/tile57-opencpn-plugin/"><span class="bb-glyph">oc</span><span class="bb-name">tile57 for OpenCPN</span><small>OpenCPN plugin</small></a>
+      <p>Images and services</p>
+      <a href="https://beetlebug.org/go-dims/"><span class="bb-glyph">gd</span><span class="bb-name">go-dims</span><small>Image server in Go</small></a>
+      <a href="https://beetlebug.org/mod_dims/"><span class="bb-glyph">md</span><span class="bb-name">mod_dims</span><small>Image module for Apache</small></a>
+      <a href="https://beetlebug.org/tekmetric-mcp/"><span class="bb-glyph">tm</span><span class="bb-name">Tekmetric MCP</span><small>Shop data in plain words</small></a>
+      <a href="https://beetlebug.org/zinkywhat/"><span class="bb-glyph">zw</span><span class="bb-name">zinkywhat</span><small>Inky wHAT driver</small></a>
+    </div>
+  </details>
+  <span class="bb-sep">/</span>
+  <a class="bb-logo" href="./"><span class="bb-glyph">ol</span>Outliner</a>
+  <nav class="bb-links" aria-label="Site"><a class="bb-keep" href="docs/index.html">Docs</a><a href="app/">Try it</a><a href="#download">Download</a><a href="https://github.com/beetlebugorg/ztk-outliner">Source</a><button class="bb-theme" type="button"></button></nav>
+</div></header>
 <div class="wrap">
-  <header class="top">
-    <img src="icon.png" alt="">
-    <span class="name">Outliner</span>
-    <nav>
-      <a href="#security">Security</a>
-      <a href="#features">Features</a>
-      <a href="#speed">Speed</a>
-      <a href="#download">Download</a>
-      <a href="docs/index.html">Docs</a>
-      <a href="app/">Try it</a>
-      <a href="https://github.com/beetlebugorg/ztk-outliner">Source</a>
-    </nav>
-  </header>
 
   <div class="hero">
     <span class="badge">Beta · AGPL-3.0 · a ztcl/ztk port of Logseq</span>
@@ -165,7 +180,7 @@ footer p { margin: 6px 0; }
       </div>
       <div>
         <h3 style="font-size:24px;margin:0 0 10px">The activity report</h3>
-        <p style="color:var(--muted)">The test plugin in this image tries to read a page that it is not on, to call a web address, to read a file, and to change a block with no write grant. Each try is blocked and is in the report with its reason.</p>
+        <p style="color:var(--text-3)">The test plugin in this image tries to read a page that it is not on, to call a web address, to read a file, and to change a block with no write grant. Each try is blocked and is in the report with its reason.</p>
         <ul class="check">
           <li>The time, the plugin, the action, the page, and the block.</li>
           <li>The text of each change that a plugin wrote.</li>

@@ -29,3 +29,9 @@ Outliner runs on these programs, which have their own licenses:
 
   ztcl   https://github.com/beetlebugorg/ztcl   BSD-2-Clause
   ztk    https://github.com/beetlebugorg/ztk    BSD-2-Clause
+
+The site (docs/site/) has a copy of the beetlebug site kit in
+docs/site/kit/ and tools/kit-header.html, from
+https://github.com/beetlebugorg/beetlebugorg.github.io (public/kit/),
+under BSD-2-Clause. Its fonts have their own licenses in
+docs/site/kit/fonts/: Inter and IBM Plex Mono, SIL Open Font License 1.1.
