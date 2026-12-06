@@ -1,0 +1,33 @@
+/* The colors of the Outliner site. The kit (kit/bb.css) has the header and
+   the color tokens of beetlebug.org; this file sets those tokens to the blue
+   of Outliner, light and dark, and adds --good and --bad. Link it after
+   kit/bb.css. */
+:root {
+  --accent: #1f6feb; --accent-strong: #1858c4; --accent-soft: #e3edfd; --accent-ink: #ffffff;
+  --sib: #5b6776;
+  --bg: #ffffff; --bg-soft: #f5f7fa; --bg-deep: #e9edf3; --surface: #ffffff; --code-bg: #f5f7fa;
+  --text: #17202b; --text-2: #3a4553; --text-3: #5b6776;
+  --line: #e2e7ee; --line-strong: #cbd3de;
+  --good: #1a7f4b; --bad: #c93636;
+  --shadow: 0 18px 50px rgba(20, 40, 80, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: #5a9bff; --accent-strong: #86b6ff; --accent-soft: #1a2a44; --accent-ink: #0b1220;
+    --sib: #98a4b3;
+    --bg: #12151a; --bg-soft: #181c23; --bg-deep: #222833; --surface: #1b2028; --code-bg: #181c23;
+    --text: #e3e8ee; --text-2: #c3ccd6; --text-3: #98a4b3;
+    --line: #2a313b; --line-strong: #3a4350;
+    --good: #4cc38a; --bad: #ff7b7b;
+    --shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  }
+}
+:root[data-theme="dark"] {
+  --accent: #5a9bff; --accent-strong: #86b6ff; --accent-soft: #1a2a44; --accent-ink: #0b1220;
+  --sib: #98a4b3;
+  --bg: #12151a; --bg-soft: #181c23; --bg-deep: #222833; --surface: #1b2028; --code-bg: #181c23;
+  --text: #e3e8ee; --text-2: #c3ccd6; --text-3: #98a4b3;
+  --line: #2a313b; --line-strong: #3a4350;
+  --good: #4cc38a; --bad: #ff7b7b;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
