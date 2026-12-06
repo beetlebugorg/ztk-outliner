@@ -185,7 +185,7 @@ def page_html(title, body, page):
     return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>%s - Outliner</title><link rel="icon" href="%s/../icon.png">
-<script>try{var t=localStorage.getItem("beetlebug-theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem("beetlebug-theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script><script src="https://beetlebug.org/kit/menu.js" defer></script>
 <link rel="stylesheet" href="%s/../kit/bb.css"><link rel="stylesheet" href="%s/../colors.css">
 <script src="%s/../kit/bb.js" defer></script><style>%s</style></head>
 <body>%s
