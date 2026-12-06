@@ -145,20 +145,21 @@ def convert(md, page):
 
 
 STYLE = """
-body { margin:0; font:16.5px/1.65 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin:0; font:var(--fs-body)/var(--lh-body) Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
-.page { display:flex; max-width:1180px; margin:0 auto; }
-aside { width:230px; flex:none; padding:24px 12px 24px 24px; font-size:14.5px; }
+.page { display:flex; max-width:var(--wrap); margin:0 auto; padding:0 var(--gutter); }
+aside { width:230px; flex:none; padding:24px 12px 24px 0; font-size:14.5px; }
 aside h4 { margin:16px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-3); }
 aside a { display:block; padding:3px 8px; border-radius:6px; color:var(--text); } aside a.here { background:var(--bg-soft); font-weight:600; }
-main { flex:1; min-width:0; padding:24px 32px 80px; max-width:860px; }
-h1 { font-size:34px; line-height:1.2; margin:8px 0 16px; } h2 { font-size:24px; margin:36px 0 10px; } h3 { font-size:19px; margin:26px 0 8px; }
+main { flex:1; min-width:0; padding:24px 32px 80px; max-width:calc(var(--measure) + 64px); }
+h1, h2, h3 { line-height:var(--lh-head); }
+h1 { font-size:var(--fs-h1); margin:8px 0 16px; } h2 { font-size:var(--fs-h2); margin:36px 0 10px; } h3 { font-size:var(--fs-h3); margin:26px 0 8px; }
 img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; }
 code { font:14px/1.5 ui-monospace, "JetBrains Mono", Menlo, monospace; background:var(--bg-soft); border:1px solid var(--line); border-radius:5px; padding:1px 5px; }
 pre { background:var(--bg-soft); border:1px solid var(--line); border-radius:10px; padding:14px; overflow:auto; } pre code { border:none; background:none; padding:0; }
 table { border-collapse:collapse; width:100%; font-size:15px; display:block; overflow-x:auto; } th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; } th { color:var(--text-3); }
 .note { border-left:3px solid var(--accent); padding:6px 14px; background:var(--bg-soft); border-radius:0 8px 8px 0; margin:14px 0; }
-@media (max-width: 820px) { .page { display:block; } aside { width:auto; } main { padding:16px; } }
+@media (max-width: 820px) { .page { display:block; } aside { width:auto; } main { padding:16px 0; } }
 """
 
 
